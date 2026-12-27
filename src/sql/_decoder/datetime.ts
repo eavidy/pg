@@ -98,3 +98,32 @@ function formatTime(microseconds: bigint): string {
   )}`;
   return fraction === 0n ? base : `${base}.${String(fraction).padStart(6, "0").replace(/0+$/, "")}`;
 }
+
+export const interval: PgColumnDataDecoder<string> = {
+  decodeText: (value) => value,
+  decodeBinary(reader) {
+    if (reader.readableLength < 16) return undefined;
+    const microseconds = reader.view.getBigInt64(reader.readableStart);
+    const days = reader.view.getInt32(reader.readableStart + 8);
+    const months = reader.view.getInt32(reader.readableStart + 12);
+    reader.readableStart += 16;
+    if (months === 0x7fffffff && days === 0x7fffffff && microseconds === 0x7fffffffffffffffn) return "infinity";
+    if (months === -0x80000000 && days === -0x80000000 && microseconds === -0x8000000000000000n) return "-infinity";
+
+    const parts: string[] = [];
+    let previousNegative = false;
+    function addUnit(value: number, unit: string) {
+      if (value === 0) return;
+      parts.push(`${previousNegative && value > 0 ? "+" : ""}${value} ${unit}${Math.abs(value) === 1 ? "" : "s"}`);
+      previousNegative = value < 0;
+    }
+    addUnit(Math.trunc(months / 12), "year");
+    addUnit(months % 12, "mon");
+    addUnit(days, "day");
+    if (microseconds !== 0n || parts.length === 0) {
+      const sign = microseconds < 0n ? "-" : previousNegative && microseconds > 0n ? "+" : "";
+      parts.push(sign + formatTime(microseconds < 0n ? -microseconds : microseconds));
+    }
+    return parts.join(" ");
+  },
+};

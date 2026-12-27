@@ -16,7 +16,7 @@ export enum PgOid {
   TEXT = 25,
   OID = 26,
   XID = 28,
-  XID8 = 506,
+  XID8 = 5069,
   FLOAT4 = 700,
   FLOAT8 = 701,
   DATE = 1082,
@@ -41,13 +41,29 @@ export enum PgOid {
   UNKNOWN = 705,
 
   BOOL_ARRAY = 1000,
+  /** @since 0.3.2 */
+  BYTEA_ARRAY = 1001,
+  /** @since 0.3.2 */
+  CHAR_ARRAY = 1002,
+  /** @since 0.3.2 */
+  NAME_ARRAY = 1003,
+  /** @since 0.3.2 */
+  OID_ARRAY = 1028,
+  /** @since 0.3.2 */
+  XID_ARRAY = 1011,
+  /** @since 0.3.2 */
+  XID8_ARRAY = 271,
   INT8_ARRAY = 1016,
   INT2_ARRAY = 1005,
   INT4_ARRAY = 1007,
   FLOAT4_ARRAY = 1021,
   FLOAT8_ARRAY = 1022,
   TEXT_ARRAY = 1009,
+  /** @since 0.3.2 */
+  BPCHAR_ARRAY = 1014,
   VARCHAR_ARRAY = 1015,
+  /** @since 0.3.2 */
+  XML_ARRAY = 143,
   DATE_ARRAY = 1182,
   TIMESTAMP_ARRAY = 1115,
   TIMESTAMPTZ_ARRAY = 1185,
@@ -60,6 +76,12 @@ export enum PgOid {
   UUID_ARRAY = 2951,
   INTERVAL = 1186,
   INET_ARRAY = 1041,
+  /** @since 0.3.2 */
+  MACADDR_ARRAY = 1040,
+  /** @since 0.3.2 */
+  MACADDR8_ARRAY = 775,
+  /** @since 0.3.2 */
+  REGCLASS_ARRAY = 2210,
   BIT_ARRAY = 1561,
   VARBIT_ARRAY = 1563,
 }
