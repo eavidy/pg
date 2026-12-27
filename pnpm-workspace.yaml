@@ -5,3 +5,6 @@ packageExtensions:
       typescript: "6.0.3"
 overrides:
   "typedoc@0.28.20>typescript:peer": "-"
+versioning:
+  lanes:
+    "@asla/pg": beta

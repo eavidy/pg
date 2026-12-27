@@ -1,6 +1,6 @@
 import { JSDataEncoderMap, PgColumnDecoder, QueryableStatements, RowDefined, getPgDataDecoder } from "@asla/pg";
 import { createQueryableTemplateStatement, QueryableTemplateStatement } from "./QueryableTemplateStatement.ts";
-import { NoDecoderError } from "@internal/error.ts";
+import { text } from "./_decoder/text.ts";
 
 /**
  * 创建单条参数化语句、原样 SQL 或简单查询语句批次的 SQL 构造器。
@@ -14,7 +14,7 @@ export interface SqlGenerator extends SqlGeneratorPrototype {
    */
   <T extends RowDefined = RowDefined>(chunks: TemplateStringsArray, ...args: unknown[]): QueryableTemplateStatement<T>;
   /** 把可信 SQL 片段原样嵌入模板，不进行转义或参数绑定。 */
-  raw(value: string): String;
+  raw(value: string): object;
   /**
    * 将完整 SQL 文本包装为单条可解码的语句，不绑定参数。
    * @throws SQL 含 NUL 字节。
@@ -25,7 +25,7 @@ export interface SqlGenerator extends SqlGeneratorPrototype {
 }
 
 interface SqlGeneratorPrototype {
-  raw(value: string): String;
+  raw(value: string): object;
 }
 
 /**
@@ -68,17 +68,13 @@ export function createSqlBuilder(
   sqlBuilder.multiple = (value: string): QueryableStatements => {
     return {
       statements: value,
-      getDecoder: (field) => {
-        const decode = getPgDataDecoder(decoderMap, field.typeOID);
-        if (!decode) throw new NoDecoderError(field.typeOID, field.name, field.index);
-        return decode;
-      },
+      getDecoder: (field) => getPgDataDecoder(decoderMap, field.typeOID) ?? text(),
     };
   };
   return sqlBuilder;
 }
 const sqlGeneratorPrototype: SqlGeneratorPrototype = {
-  raw(value: string): String {
+  raw(value: string): object {
     return new String(value);
   },
 };

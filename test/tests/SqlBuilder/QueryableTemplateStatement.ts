@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { PgOid } from "@asla/pg";
 import { createSqlBuilder, JS_DATA_ENCODER_V1, PG_DATA_DECODER_V1 } from "@asla/pg/sql";
-import { NoDecoderError, NoEncoderError } from "@internal/error.ts";
+import { NoEncoderError } from "@internal/error.ts";
 
 const sql = createSqlBuilder(JS_DATA_ENCODER_V1, PG_DATA_DECODER_V1);
 
@@ -15,9 +15,9 @@ test("普通参数保留占位符并按参数顺序绑定", () => {
 
 test("raw 不参与参数绑定", () => {
   const statement = sql`SELECT ${sql.raw("CURRENT_TIMESTAMP")}`;
-  expect(statement.toTemplate()).toBe("SELECT CURRENT_TIMESTAMP AS value, $1 AS nullable");
-  expect(statement.toSql()).toBe("SELECT CURRENT_TIMESTAMP AS value, NULL AS nullable");
-  expect(statement.preparedStatement.args).toBe(undefined);
+  expect(statement.toTemplate()).toBe("SELECT CURRENT_TIMESTAMP");
+  expect(statement.toSql()).toBe("SELECT CURRENT_TIMESTAMP");
+  expect(statement.preparedStatement.args).toEqual([]);
 });
 
 test("toString 返回 SQL 且缺少参数编码器时抛出错误", () => {
@@ -27,11 +27,12 @@ test("toString 返回 SQL 且缺少参数编码器时抛出错误", () => {
   expect(() => sql`SELECT ${{}}`).toThrow(NoEncoderError);
 });
 
-test("getDecoder 根据字段 OID 查找，未注册时抛错", () => {
+test("getDecoder 根据字段 OID 查找，未注册时按字符串解码", () => {
   const statement = sql`SELECT 1`;
 
   expect(statement.getDecoder({ typeOID: PgOid.TEXT, name: "value", index: 0 } as never)).toBeDefined();
-  expect(() => statement.getDecoder({ typeOID: 999999, name: "value", index: 2 } as never)).toThrow(NoDecoderError);
+  const decoder = statement.getDecoder({ typeOID: 999999, name: "value", index: 2 } as never);
+  expect(decoder.decodeText("中文")).toBe("中文");
 });
 test("undefined 仍然报错", () => {
   expect(() => sql`SELECT ${undefined}`).toThrow(NoEncoderError);
