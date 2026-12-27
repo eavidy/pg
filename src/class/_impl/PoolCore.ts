@@ -114,6 +114,10 @@ export class PoolCore {
     if (this.usedConnectionSlots === 0) this.#setClosed(resolvers);
     else return this.#closed.promise;
   }
+  reopen(): void {
+    if (!this.closed) throw new Error("Cannot reopen a pool that is not fully closed");
+    this.#closed = undefined;
+  }
   destroy(): void {
     if (this.#closed === true) return;
     else if (this.#closed) this.#setClosed(this.#closed);

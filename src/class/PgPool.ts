@@ -98,6 +98,14 @@ export class PgPool implements QueryOperation, AsyncDisposable {
   close(): Promise<void> {
     return this.#core.close();
   }
+  /**
+   * 重新打开已完全关闭的连接池，沿用原配置按需建连。使用完毕后仍需关闭连接池。
+   * @throws {Error} 连接池尚未关闭或正在关闭。
+   * @since 0.3.2
+   */
+  reopen(): void {
+    this.#core.reopen();
+  }
   /** 中断现有连接上的操作、销毁连接并拒绝尚在排队的请求。 */
   destroy(): void {
     return this.#core.destroy();

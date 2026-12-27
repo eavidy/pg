@@ -35,6 +35,40 @@ test("连接池关闭后再执行查询或借用会抛出异常，归还连接�
   expect(pool.closed).toBe(true);
 });
 
+test("连接池尚未关闭或正在关闭时不能重新打开", async () => {
+  const { pool } = createHarness();
+  expect(() => pool.reopen()).toThrow("not fully closed");
+  const connection = await pool.borrow();
+  const closing = pool.close();
+  try {
+    expect(() => pool.reopen()).toThrow("not fully closed");
+    expect(pool.ended).toBe(true);
+  } finally {
+    connection.release();
+    await closing;
+  }
+  expect(pool.closed).toBe(true);
+});
+
+test.each(["close", "destroy"] as const)("%s 后重新打开连接池，按需新建连接并可再次关闭", async (method) => {
+  const { pool, create } = createHarness();
+  await using resource = pool;
+  await pool.prepareConnection(1);
+  await pool[method]();
+  pool.reopen();
+  expect(pool.ended).toBe(false);
+  expect(pool.closed).toBe(false);
+  expect(create).toHaveBeenCalledTimes(1);
+
+  {
+    using connection = await pool.borrow();
+    expect(create).toHaveBeenCalledTimes(2);
+  }
+  await pool.close();
+  expect(pool.closed).toBe(true);
+  expect(pool.totalCount).toBe(0);
+});
+
 test("空连接池可以直接关闭", async () => {
   const { pool } = createHarness();
   await pool.close();

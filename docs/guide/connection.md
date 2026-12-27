@@ -35,3 +35,14 @@ await pool.query("SELECT 1").execute();
 ```
 
 `maxConnections` 限制已连接与连接中的总数，默认 3。`idleTimeout` 以毫秒计，默认 0（不回收）。`defaultMaxPipeline` 大于 1 时允许普通池级查询复用忙碌连接；独占借用不参与流水线。关闭池前，应结束占用连接的事务或游标并归还借用连接。
+
+### 重新打开连接池
+
+只有 `pool.closed` 为 `true` 时才能调用 `pool.reopen()`。池仍在使用或正在关闭时调用会抛出异常。重新打开后，`ended` 和 `closed` 都变为 `false`，池沿用原配置按需建连。
+
+```ts
+await pool.close();
+pool.reopen();
+await pool.query("SELECT 1").execute();
+// 上例中的 await using 会在离开作用域时再次关闭连接池。
+```
