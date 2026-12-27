@@ -2,3 +2,7 @@
   dir: ""
   intents:
     - lazy-buses-teach
+"@asla/pg@0.3.2-beta.1":
+  dir: ""
+  intents:
+    - tough-donkeys-begin
