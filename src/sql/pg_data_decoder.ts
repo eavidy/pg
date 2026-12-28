@@ -16,6 +16,7 @@ const voidDecoder: PgColumnDataDecoder<undefined> = {
  * 默认列解码器映射；函数条目需为每列调用一次，以隔离分段解码状态。
  * 内置数组类型返回普通或嵌套的 JavaScript 数组，元素沿用对应标量解码规则，不保留 PostgreSQL 下标起点。
  * date、timestamp 和 timestamptz 的无穷值返回数字 Infinity 或 -Infinity，有限值返回对应的 Temporal 对象。
+ * date、timestamp 和 timestamptz 的文本解码仅支持 PostgreSQL `DateStyle` 的 `ISO` 输出样式；二进制解码不受此设置影响。
  * @public
  * @since 0.3.0
  */

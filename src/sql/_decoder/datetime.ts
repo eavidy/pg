@@ -4,8 +4,12 @@ const POSTGRES_EPOCH_DATE = Temporal.PlainDate.from("2000-01-01");
 const POSTGRES_EPOCH_INSTANT = Temporal.Instant.from("2000-01-01T00:00:00Z");
 
 export const date: PgColumnDataDecoder<Temporal.PlainDate | number> = {
-  decodeText: (value: string) => parseDate(value),
-  decodeBinary(reader) {
+  decodeText: function parseTextDate(value: string): Temporal.PlainDate | number {
+    if (value === "infinity") return Infinity;
+    if (value === "-infinity") return -Infinity;
+    return Temporal.PlainDate.from(value);
+  },
+  decodeBinary: function parseBinaryDate(reader) {
     if (reader.readableLength < 4) return undefined;
     const days = reader.view.getInt32(reader.readableStart);
     reader.readableStart += 4;
@@ -16,8 +20,12 @@ export const date: PgColumnDataDecoder<Temporal.PlainDate | number> = {
 };
 
 export const timestamp: PgColumnDataDecoder<Temporal.PlainDateTime | number> = {
-  decodeText: (value: string) => parsePlainDateTime(value),
-  decodeBinary(reader) {
+  decodeText: function parseTextTimestamp(value: string): Temporal.PlainDateTime | number {
+    if (value === "infinity") return Infinity;
+    if (value === "-infinity") return -Infinity;
+    return Temporal.PlainDateTime.from(value.replace(" ", "T"));
+  },
+  decodeBinary: function parseBinaryTimestamp(reader) {
     if (reader.readableLength < 8) return undefined;
     const microseconds = reader.view.getBigInt64(reader.readableStart);
     reader.readableStart += 8;
@@ -28,8 +36,12 @@ export const timestamp: PgColumnDataDecoder<Temporal.PlainDateTime | number> = {
 };
 
 export const timestamptz: PgColumnDataDecoder<Temporal.Instant | number> = {
-  decodeText: (value: string) => parseInstant(value),
-  decodeBinary(reader) {
+  decodeText: function parseTextTimestampTZ(value: string): Temporal.Instant | number {
+    if (value === "infinity") return Infinity;
+    if (value === "-infinity") return -Infinity;
+    return Temporal.Instant.from(value.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"));
+  },
+  decodeBinary: function parseBinaryTimestampTZ(reader) {
     if (reader.readableLength < 8) return undefined;
     const microseconds = reader.view.getBigInt64(reader.readableStart);
     reader.readableStart += 8;
@@ -40,8 +52,10 @@ export const timestamptz: PgColumnDataDecoder<Temporal.Instant | number> = {
 };
 
 export const time: PgColumnDataDecoder<Temporal.PlainTime> = {
-  decodeText: (value: string) => Temporal.PlainTime.from(value),
-  decodeBinary(reader) {
+  decodeText: function parseTextTime(value: string): Temporal.PlainTime {
+    return Temporal.PlainTime.from(value);
+  },
+  decodeBinary: function parseBinaryTime(reader) {
     if (reader.readableLength < 8) return undefined;
     const microseconds = reader.view.getBigInt64(reader.readableStart);
     reader.readableStart += 8;
@@ -50,8 +64,10 @@ export const time: PgColumnDataDecoder<Temporal.PlainTime> = {
 };
 
 export const timetz: PgColumnDataDecoder<string> = {
-  decodeText: (value: string) => value,
-  decodeBinary(reader) {
+  decodeText: function parseTextTimeTZ(value: string): string {
+    return value;
+  },
+  decodeBinary: function parseBinaryTimeTZ(reader) {
     if (reader.readableLength < 12) return undefined;
     const microseconds = reader.view.getBigInt64(reader.readableStart);
     reader.readableStart += 8;
@@ -64,24 +80,6 @@ export const timetz: PgColumnDataDecoder<string> = {
     ).padStart(2, "0")}`;
   },
 };
-
-function parseDate(value: string): Temporal.PlainDate | number {
-  if (value === "infinity") return Infinity;
-  if (value === "-infinity") return -Infinity;
-  return Temporal.PlainDate.from(value);
-}
-
-function parsePlainDateTime(value: string): Temporal.PlainDateTime | number {
-  if (value === "infinity") return Infinity;
-  if (value === "-infinity") return -Infinity;
-  return Temporal.PlainDateTime.from(value.replace(" ", "T"));
-}
-
-function parseInstant(value: string): Temporal.Instant | number {
-  if (value === "infinity") return Infinity;
-  if (value === "-infinity") return -Infinity;
-  return Temporal.Instant.from(value.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"));
-}
 
 function instantFromPostgresMicroseconds(microseconds: bigint): Temporal.Instant {
   return Temporal.Instant.fromEpochNanoseconds(POSTGRES_EPOCH_INSTANT.epochNanoseconds + microseconds * 1000n);
