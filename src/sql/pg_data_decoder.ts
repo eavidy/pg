@@ -5,7 +5,7 @@ import { int64, boolean, float32, float64, numeric, int32, uInt64, uInt32 } from
 import { date, interval, time, timestamp, timestamptz, timetz } from "./_decoder/datetime.ts";
 import { bitText, bytea, char, text, uuid } from "./_decoder/text.ts";
 import type { PgColumnDataDecoder, PgColumnDecoder, PgDataTypeDecoderMap } from "@asla/pg";
-import { PgOid } from "@asla/pg";
+import { PgOID } from "@asla/pg";
 
 const voidDecoder: PgColumnDataDecoder<undefined> = {
   decodeText: (value: string) => undefined,
@@ -25,77 +25,77 @@ export const PG_DATA_DECODER_V1: PgDataTypeDecoderMap = createDataDecoderV1();
 /** @__NO_SIDE_EFFECTS__ */
 function createDataDecoderV1(): PgDataTypeDecoderMap {
   const map = new Map<number, PgColumnDecoder<unknown>>();
-  map.set(PgOid.BOOL, boolean);
-  map.set(PgOid.BYTEA, bytea);
-  map.set(PgOid.CHAR, char);
-  map.set(PgOid.NAME, text);
-  map.set(PgOid.INT8, int64);
-  map.set(PgOid.INT2, int32);
-  map.set(PgOid.INT4, int32);
-  map.set(PgOid.TEXT, text);
-  map.set(PgOid.OID, uInt32);
-  map.set(PgOid.XID, uInt32);
-  map.set(PgOid.XID8, uInt64);
-  map.set(PgOid.FLOAT4, float32);
-  map.set(PgOid.FLOAT8, float64);
-  map.set(PgOid.DATE, date);
-  map.set(PgOid.TIME, time);
-  map.set(PgOid.TIMESTAMP, timestamp);
-  map.set(PgOid.TIMESTAMPTZ, timestamptz);
-  map.set(PgOid.TIMETZ, timetz);
-  map.set(PgOid.INTERVAL, interval);
-  map.set(PgOid.NUMERIC, numeric);
-  map.set(PgOid.BPCHAR, text);
-  map.set(PgOid.VARCHAR, text);
-  map.set(PgOid.XML, text);
-  map.set(PgOid.JSON, json);
-  map.set(PgOid.JSONB, jsonb);
-  map.set(PgOid.UUID, uuid);
-  map.set(PgOid.BIT, bitText);
-  map.set(PgOid.VARBIT, bitText);
-  map.set(PgOid.REGCLASS, {
+  map.set(PgOID.BOOL, boolean);
+  map.set(PgOID.BYTEA, bytea);
+  map.set(PgOID.CHAR, char);
+  map.set(PgOID.NAME, text);
+  map.set(PgOID.INT8, int64);
+  map.set(PgOID.INT2, int32);
+  map.set(PgOID.INT4, int32);
+  map.set(PgOID.TEXT, text);
+  map.set(PgOID.OID, uInt32);
+  map.set(PgOID.XID, uInt32);
+  map.set(PgOID.XID8, uInt64);
+  map.set(PgOID.FLOAT4, float32);
+  map.set(PgOID.FLOAT8, float64);
+  map.set(PgOID.DATE, date);
+  map.set(PgOID.TIME, time);
+  map.set(PgOID.TIMESTAMP, timestamp);
+  map.set(PgOID.TIMESTAMPTZ, timestamptz);
+  map.set(PgOID.TIMETZ, timetz);
+  map.set(PgOID.INTERVAL, interval);
+  map.set(PgOID.NUMERIC, numeric);
+  map.set(PgOID.BPCHAR, text);
+  map.set(PgOID.VARCHAR, text);
+  map.set(PgOID.XML, text);
+  map.set(PgOID.JSON, json);
+  map.set(PgOID.JSONB, jsonb);
+  map.set(PgOID.UUID, uuid);
+  map.set(PgOID.BIT, bitText);
+  map.set(PgOID.VARBIT, bitText);
+  map.set(PgOID.REGCLASS, {
     ...uInt32,
     // The text representation may be a relation name instead of an OID.
     decodeText: (value) => (/^\d+$/.test(value) ? Number(value) : value),
   });
-  map.set(PgOid.INET, inet);
-  map.set(PgOid.MACADDR, macaddr);
-  map.set(PgOid.MACADDR8, macaddr);
-  map.set(PgOid.VOID, voidDecoder);
-  map.set(PgOid.UNKNOWN, text);
+  map.set(PgOID.INET, inet);
+  map.set(PgOID.MACADDR, macaddr);
+  map.set(PgOID.MACADDR8, macaddr);
+  map.set(PgOID.VOID, voidDecoder);
+  map.set(PgOID.UNKNOWN, text);
   const arrayTypes = [
-    [PgOid.BOOL_ARRAY, PgOid.BOOL],
-    [PgOid.BYTEA_ARRAY, PgOid.BYTEA],
-    [PgOid.CHAR_ARRAY, PgOid.CHAR],
-    [PgOid.NAME_ARRAY, PgOid.NAME],
-    [PgOid.INT8_ARRAY, PgOid.INT8],
-    [PgOid.INT2_ARRAY, PgOid.INT2],
-    [PgOid.INT4_ARRAY, PgOid.INT4],
-    [PgOid.TEXT_ARRAY, PgOid.TEXT],
-    [PgOid.OID_ARRAY, PgOid.OID],
-    [PgOid.XID_ARRAY, PgOid.XID],
-    [PgOid.XID8_ARRAY, PgOid.XID8],
-    [PgOid.FLOAT4_ARRAY, PgOid.FLOAT4],
-    [PgOid.FLOAT8_ARRAY, PgOid.FLOAT8],
-    [PgOid.DATE_ARRAY, PgOid.DATE],
-    [PgOid.TIME_ARRAY, PgOid.TIME],
-    [PgOid.TIMESTAMP_ARRAY, PgOid.TIMESTAMP],
-    [PgOid.TIMESTAMPTZ_ARRAY, PgOid.TIMESTAMPTZ],
-    [PgOid.TIMETZ_ARRAY, PgOid.TIMETZ],
-    [PgOid.INTERVAL_ARRAY, PgOid.INTERVAL],
-    [PgOid.NUMERIC_ARRAY, PgOid.NUMERIC],
-    [PgOid.BPCHAR_ARRAY, PgOid.BPCHAR],
-    [PgOid.VARCHAR_ARRAY, PgOid.VARCHAR],
-    [PgOid.XML_ARRAY, PgOid.XML],
-    [PgOid.JSON_ARRAY, PgOid.JSON],
-    [PgOid.JSONB_ARRAY, PgOid.JSONB],
-    [PgOid.UUID_ARRAY, PgOid.UUID],
-    [PgOid.BIT_ARRAY, PgOid.BIT],
-    [PgOid.VARBIT_ARRAY, PgOid.VARBIT],
-    [PgOid.REGCLASS_ARRAY, PgOid.REGCLASS],
-    [PgOid.INET_ARRAY, PgOid.INET],
-    [PgOid.MACADDR_ARRAY, PgOid.MACADDR],
-    [PgOid.MACADDR8_ARRAY, PgOid.MACADDR8],
+    [PgOID.ARRAY_BOOL, PgOID.BOOL],
+    [PgOID.ARRAY_BYTEA, PgOID.BYTEA],
+    [PgOID.ARRAY_CHAR, PgOID.CHAR],
+    [PgOID.ARRAY_NAME, PgOID.NAME],
+    [PgOID.ARRAY_INT8, PgOID.INT8],
+    [PgOID.ARRAY_INT2, PgOID.INT2],
+    [PgOID.ARRAY_INT4, PgOID.INT4],
+    [PgOID.ARRAY_TEXT, PgOID.TEXT],
+    [PgOID.ARRAY_OID, PgOID.OID],
+    [PgOID.ARRAY_XID, PgOID.XID],
+    [PgOID.ARRAY_XID8, PgOID.XID8],
+    [PgOID.ARRAY_FLOAT4, PgOID.FLOAT4],
+    [PgOID.ARRAY_FLOAT8, PgOID.FLOAT8],
+    [PgOID.ARRAY_DATE, PgOID.DATE],
+    [PgOID.ARRAY_TIME, PgOID.TIME],
+    [PgOID.ARRAY_TIMESTAMP, PgOID.TIMESTAMP],
+    [PgOID.ARRAY_TIMESTAMPTZ, PgOID.TIMESTAMPTZ],
+    [PgOID.ARRAY_TIMETZ, PgOID.TIMETZ],
+    [PgOID.ARRAY_INTERVAL, PgOID.INTERVAL],
+    [PgOID.ARRAY_NUMERIC, PgOID.NUMERIC],
+    [PgOID.ARRAY_BPCHAR, PgOID.BPCHAR],
+    [PgOID.ARRAY_VARCHAR, PgOID.VARCHAR],
+    [PgOID.ARRAY_XML, PgOID.XML],
+    [PgOID.ARRAY_JSON, PgOID.JSON],
+    [PgOID.ARRAY_JSONB, PgOID.JSONB],
+    [PgOID.ARRAY_UUID, PgOID.UUID],
+    [PgOID.ARRAY_BIT, PgOID.BIT],
+    [PgOID.ARRAY_VARBIT, PgOID.VARBIT],
+    [PgOID.ARRAY_REGCLASS, PgOID.REGCLASS],
+    [PgOID.ARRAY_INET, PgOID.INET],
+    [PgOID.ARRAY_MACADDR, PgOID.MACADDR],
+    [PgOID.ARRAY_MACADDR8, PgOID.MACADDR8],
   ];
   for (const [arrayOid, elementOid] of arrayTypes) {
     map.set(arrayOid, arrayDecoder(elementOid, map.get(elementOid)!));
