@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { PgOid } from "@asla/pg";
+import { PgTypeId, NoDecoderError } from "@asla/pg";
 import { createSqlBuilder, JS_DATA_ENCODER_V1, PG_DATA_DECODER_V1 } from "@asla/pg/sql";
 import { NoEncoderError } from "@internal/error.ts";
 
@@ -27,12 +27,11 @@ test("toString 返回 SQL 且缺少参数编码器时抛出错误", () => {
   expect(() => sql`SELECT ${{}}`).toThrow(NoEncoderError);
 });
 
-test("getDecoder 根据字段 OID 查找，未注册时按字符串解码", () => {
+test("getDecoder 根据字段 TypeId 查找，未注册时拒绝解码", () => {
   const statement = sql`SELECT 1`;
 
-  expect(statement.getDecoder({ typeOID: PgOid.TEXT, name: "value", index: 0 } as never)).toBeDefined();
-  const decoder = statement.getDecoder({ typeOID: 999999, name: "value", index: 2 } as never);
-  expect(decoder.decodeText("中文")).toBe("中文");
+  expect(statement.getDecoder({ typeId: PgTypeId.TEXT, typeOID: 25, name: "value", index: 0 } as never)).toBeDefined();
+  expect(() => statement.getDecoder({ typeOID: 999999, name: "value", index: 2 } as never)).toThrow(NoDecoderError);
 });
 test("undefined 仍然报错", () => {
   expect(() => sql`SELECT ${undefined}`).toThrow(NoEncoderError);

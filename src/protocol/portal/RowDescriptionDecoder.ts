@@ -1,3 +1,4 @@
+import type { PgTypeId } from "@/type_map.ts";
 import { createCStringDecoder, getFormat, type MessageParser } from "../decode.ts";
 import type { ReadableBuffer } from "@internal/ReadBuffer.ts";
 import type { PgFormat } from "../const.ts";
@@ -7,6 +8,7 @@ export type DecodeRowDescriptionResult = {
   tableOID: number;
   columnAttribute: number;
   typeOID: number;
+  typeId?: PgTypeId;
   typeSize: number;
   typeModifier: number;
   format: PgFormat;

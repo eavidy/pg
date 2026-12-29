@@ -1,3 +1,5 @@
+import type { PgTypeId, PgArrayDecodeContext } from "./type_map.ts";
+
 /**
  * 可直接使用或按值创建的 PostgreSQL 参数编码器。
  * @public
@@ -11,8 +13,8 @@ export type JsDataEncodeDefined<T = unknown> = JsDataEncoderFactory<T> | JsDataE
  * @since 0.3.0
  */
 export interface JsDataEncoder<T = unknown> {
-  /** 此编码器写入的 PostgreSQL 类型 OID。 */
-  readonly oid: number;
+  /** 此编码器对应的 PostgreSQL 逻辑类型标识；null 仅用于 SQL NULL。 */
+  readonly typeId: PgTypeId | null;
   /** 编码该值所需的字节数。 */
   readonly byteLength: number;
   /** 返回该值的 PostgreSQL 文本格式表示。 */
@@ -28,8 +30,8 @@ export interface JsDataEncoder<T = unknown> {
  * @since 0.3.0
  */
 export interface JsDataEncoderFactory<T> {
-  /** 此编码器写入的 PostgreSQL 类型 OID。 */
-  readonly oid: number;
+  /** 此编码器对应的 PostgreSQL 逻辑类型标识；null 仅用于 SQL NULL。 */
+  readonly typeId: PgTypeId | null;
   /** 返回该值的 PostgreSQL 文本格式表示。 */
   encodeToText(value: T): string;
   startEncode(value: T): {
@@ -103,22 +105,26 @@ export interface StreamReader {
   get readableLength(): number;
 }
 /**
- * 按 PostgreSQL 类型 OID 查找列解码器或工厂。
+ * 按 PostgreSQL 逻辑类型标识查找列解码器或工厂。
  * @public
  * @since 0.3.2
  */
 export interface PgDataTypeDecoderGetter {
-  /** 未注册该 OID 时返回 undefined。 */
-  get(oid: number): PgColumnDecoder<unknown> | undefined;
+  /** 未注册该 TypeId 时返回 undefined。 */
+  get(typeId: PgTypeId, array?: PgArrayDecodeContext): PgColumnDecoder<unknown> | undefined;
 }
 
 /**
- * 按 OID 获取列解码器并按需调用工厂；未注册时返回 undefined。工厂异常会向上传播。
+ * 按 TypeId 获取列解码器并按需调用工厂；未注册时返回 undefined。工厂异常会向上传播。
  * @public
  * @since 0.3.0
  */
-export function getPgDataDecoder<T>(getter: PgDataTypeDecoderGetter, oid: number): PgColumnDataDecoder<T> | undefined {
-  const decoder: PgColumnDecoder<any> | undefined = getter.get(oid);
+export function getPgDataDecoder<T>(
+  getter: PgDataTypeDecoderGetter,
+  typeId: PgTypeId,
+  array?: PgArrayDecodeContext,
+): PgColumnDataDecoder<T> | undefined {
+  const decoder: PgColumnDecoder<any> | undefined = getter.get(typeId, array);
   if (!decoder) return undefined;
   return typeof decoder === "function" ? decoder() : decoder;
 }
@@ -147,7 +153,7 @@ function getObjectDataEncoder<C, T extends object>(map: ReadonlyMap<any, C>, dat
   return undefined;
 }
 const NULL_ENCODER: JsDataEncodeDefined = {
-  oid: 0,
+  typeId: null,
   byteLength: 0,
   encodeInto() {},
   encodeToText: () => "NULL",

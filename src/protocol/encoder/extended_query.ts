@@ -20,7 +20,10 @@ import { calcCStringByteLength } from "@internal/string.ts";
  *  名称能完整写入时直接编码，仅跨缓冲区的名称创建续写对象。
  */
 export class ParseMessageEncoder extends StageBufferEncoder implements BufferEncoder {
-  constructor(private readonly typedStatement: PreparedStatement) {
+  constructor(
+    private readonly typedStatement: PreparedStatement,
+    private readonly parameterOids: readonly number[],
+  ) {
     super();
     const statementName = typedStatement.statementName ?? "";
     const statementNameByteLength = calcCStringByteLength(statementName);
@@ -69,13 +72,10 @@ export class ParseMessageEncoder extends StageBufferEncoder implements BufferEnc
       this.oidIndex = 0;
     }
 
-    const argsEncoders = this.typedStatement.argsEncoders;
-    if (!argsEncoders) return false;
-
-    while (this.oidIndex < argsEncoders.length) {
+    const parameterOids = this.parameterOids;
+    while (this.oidIndex < parameterOids.length) {
       if (writer.writableLength < 4) return true;
-      const encoder = argsEncoders[this.oidIndex];
-      (writer.view.setInt32(writer.writeOffset, encoder.oid), (writer.writeOffset += 4));
+      (writer.view.setUint32(writer.writeOffset, parameterOids[this.oidIndex]), (writer.writeOffset += 4));
       this.oidIndex++;
     }
     this.oidIndex = undefined;

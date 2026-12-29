@@ -1,3 +1,4 @@
+import type { PgArrayDecodeContext } from "@/type_map.ts";
 import type { PgColumnDataDecoder, PgDataTypeDecoderGetter } from "@/codec.ts";
 import type { FieldInfo, RowDefined, SqlStatements } from "@/interface/Query.ts";
 import type { PreparedStatement } from "./PreparedStatement.ts";
@@ -11,8 +12,10 @@ export interface QueryableStatement<T extends RowDefined = RowDefined> {
   readonly preparedStatement: PreparedStatement;
   /** 仅用于类型推导，无需实现。 */
   __infer?(value: T): void;
-  /** 按类型 OID 或字段元数据为每个需要解码的结果列提供解码器。 */
-  readonly getDecoder: PgDataTypeDecoderGetter | ((field: FieldInfo) => PgColumnDataDecoder);
+  /** 按逻辑 TypeId 或字段元数据为每个需要解码的结果列提供解码器。 */
+  readonly getDecoder:
+    | PgDataTypeDecoderGetter
+    | ((field: FieldInfo, array?: PgArrayDecodeContext) => PgColumnDataDecoder);
 }
 
 /**
@@ -25,5 +28,7 @@ export type QueryableStatements = {
   /**
    * 为每个结果集里需要解码的列提供解码器。
    */
-  readonly getDecoder: PgDataTypeDecoderGetter | ((field: FieldInfo) => PgColumnDataDecoder);
+  readonly getDecoder:
+    | PgDataTypeDecoderGetter
+    | ((field: FieldInfo, array?: PgArrayDecodeContext) => PgColumnDataDecoder);
 };

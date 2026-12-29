@@ -55,3 +55,34 @@ export class PreviousQueryError extends PgSessionRecoverableError {
     this.name = "PreviousQueryError";
   }
 }
+
+/**
+ * 结果列没有可用解码器。查询可能已经执行；驱动会继续完成协议处理。
+ * @public
+ * @since 0.3.2
+ */
+export class NoDecoderError extends PgSessionRecoverableError {
+  constructor(
+    readonly typeId: string | undefined,
+    readonly columnName: string,
+    readonly index: number,
+    readonly oid?: number,
+  ) {
+    super(
+      `No PostgreSQL decoder registered for column ${JSON.stringify(columnName)} (index ${index}, type ${typeId ?? "unmapped"}${oid === undefined ? "" : `, OID ${oid}`})`,
+    );
+    this.name = "NoDecoderError";
+  }
+}
+
+/**
+ * 参数的逻辑类型标识在当前数据库中没有 OID 映射，语句尚未提交。
+ * @public
+ * @since 0.3.2
+ */
+export class NoTypeMappingError extends Error {
+  constructor(readonly typeId: string | null) {
+    super(`No PostgreSQL OID mapping registered for parameter type ${typeId ?? "unspecified"}`);
+    this.name = "NoTypeMappingError";
+  }
+}

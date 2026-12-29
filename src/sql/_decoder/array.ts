@@ -1,51 +1,50 @@
-import type { PgColumnDataDecoder, PgColumnDecoder } from "@asla/pg";
+import type { PgColumnDataDecoder, PgArrayDecodeContext } from "@asla/pg";
 import { PgProtocolError } from "@internal/error.ts";
 import { ReadBuffer } from "@internal/ReadBuffer.ts";
 
 const MAX_DIMENSIONS = 6;
 
 /** PostgreSQL array elements use their scalar type's encoding in both formats. */
-export function arrayDecoder(elementOid: number, element: PgColumnDecoder): PgColumnDecoder<unknown[]> {
-  return () => {
-    const decoder = typeof element === "function" ? element() : element;
-    let buffer: Uint8Array | undefined;
-    let offset = 0;
-    return {
-      decodeText: (value) => decodeTextArray(value, decoder),
-      decodeBinary(reader, remainingByteLength) {
-        const length = Math.min(reader.readableLength, remainingByteLength);
-        const chunk = reader.buffer.subarray(reader.readableStart, reader.readableStart + length);
-        reader.readableStart += length;
-        if (!buffer && length === remainingByteLength) return decodeBinaryArray(chunk, elementOid, decoder);
+export function arrayDecoder(
+  context: PgArrayDecodeContext,
+  decoder: PgColumnDataDecoder,
+): PgColumnDataDecoder<unknown[]> {
+  let buffer: Uint8Array | undefined;
+  let offset = 0;
+  return {
+    decodeText: (value) => decodeTextArray(value, decoder, context.delimiter),
+    decodeBinary(reader, remainingByteLength) {
+      const length = Math.min(reader.readableLength, remainingByteLength);
+      const chunk = reader.buffer.subarray(reader.readableStart, reader.readableStart + length);
+      reader.readableStart += length;
+      if (!buffer && length === remainingByteLength) return decodeBinaryArray(chunk, context, decoder);
 
-        // A single column can span any number of receive buffers.
-        buffer ??= new Uint8Array(remainingByteLength);
-        buffer.set(chunk, offset);
-        offset += length;
-        if (length < remainingByteLength) return undefined;
+      // A single column can span any number of receive buffers.
+      buffer ??= new Uint8Array(remainingByteLength);
+      buffer.set(chunk, offset);
+      offset += length;
+      if (length < remainingByteLength) return undefined;
 
-        const value = buffer;
-        buffer = undefined;
-        offset = 0;
-        return decodeBinaryArray(value, elementOid, decoder);
-      },
-    };
+      const value = buffer;
+      buffer = undefined;
+      offset = 0;
+      return decodeBinaryArray(value, context, decoder);
+    },
   };
 }
 
-function decodeBinaryArray(bytes: Uint8Array, elementOid: number, decoder: PgColumnDataDecoder): unknown[] {
+function decodeBinaryArray(bytes: Uint8Array, context: PgArrayDecodeContext, decoder: PgColumnDataDecoder): unknown[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.byteLength < 12) throw new PgProtocolError("Incomplete PostgreSQL array header");
   const dimensionCount = view.getInt32(0);
   const flags = view.getInt32(4);
-  const oid = view.getUint32(8);
   let offset = 12 + dimensionCount * 8;
   if (
     dimensionCount < 0 ||
     dimensionCount > MAX_DIMENSIONS ||
     offset > bytes.byteLength ||
     (flags !== 0 && flags !== 1) ||
-    oid !== elementOid
+    context.readElementTypeId(view) !== context.elementTypeId
   ) {
     throw new PgProtocolError("Invalid PostgreSQL array header");
   }
@@ -95,7 +94,7 @@ function decodeBinaryArray(bytes: Uint8Array, elementOid: number, decoder: PgCol
   return result;
 }
 
-function decodeTextArray(value: string, decoder: PgColumnDataDecoder): unknown[] {
+function decodeTextArray(value: string, decoder: PgColumnDataDecoder, separator: string): unknown[] {
   // Non-default lower bounds appear as [lower:upper]...= before the array.
   const prefix = /^(?:\[-?\d+:-?\d+\])+=/.exec(value);
   let offset = prefix?.[0].length ?? 0;
@@ -111,7 +110,7 @@ function decodeTextArray(value: string, decoder: PgColumnDataDecoder): unknown[]
         if (++offset >= value.length) throw new PgProtocolError("Invalid PostgreSQL array escape");
         element += value[offset++];
         escaped = true;
-      } else if (quoted ? char === '"' : char === "," || char === "}") {
+      } else if (quoted ? char === '"' : char === separator || char === "}") {
         if (quoted) offset++;
         return !quoted && !escaped && element.toUpperCase() === "NULL" ? null : decoder.decodeText(element);
       } else {
@@ -135,7 +134,7 @@ function decodeTextArray(value: string, decoder: PgColumnDataDecoder): unknown[]
       result.push(value[offset] === "{" ? readDimension(depth + 1) : readElement());
       const delimiter = value[offset++];
       if (delimiter === "}") return result;
-      if (delimiter !== ",") throw new PgProtocolError("Invalid PostgreSQL array delimiter");
+      if (delimiter !== separator) throw new PgProtocolError("Invalid PostgreSQL array delimiter");
     }
   }
 

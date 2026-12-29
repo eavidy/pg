@@ -8,7 +8,7 @@ import { processMaybePromise } from "@internal/AsyncAble.ts";
 import { MultipleStatementPortal, PgSession, PgTransactionStatus, PortalSuccessResult } from "@/protocol.ts";
 import { HandleUnavailableError } from "@internal/error.ts";
 import { GetPgSession } from "./QueryReader.ts";
-import { PgDatabaseError } from "@/error.ts";
+import { NoDecoderError, PgDatabaseError } from "@/error.ts";
 import { QueryableStatements } from "../Queryable.ts";
 
 export default class MultipleQueryReader implements IMultipleQueryReader {
@@ -100,7 +100,7 @@ class TransactionNotIdleError extends Error {
   }
 }
 function rewriteError(error: unknown): never {
-  if (error instanceof PgDatabaseError) {
+  if (error instanceof PgDatabaseError || error instanceof NoDecoderError) {
     Error.captureStackTrace(error);
     throw error;
   }

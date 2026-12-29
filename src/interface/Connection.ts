@@ -1,3 +1,6 @@
+import type { SingleQueryOperation } from "@/interface/Query.ts";
+import type { PgTypeMap } from "@/type_map.ts";
+
 /**
  * 由应用提供的 SASL 认证交换。
  * @public
@@ -52,6 +55,12 @@ type PgConnectionBaseOptions = PgAuthenticationExchangeOptions & {
   database: string;
   /** 认证后的消息帧长度上限，单位为字节，默认 16 MiB。包含长度字段，不包含类型字节。 */
   maxMessageSize?: number;
+  /**
+   * 已知的类型映射或初始化函数。函数在认证后使用内置类型映射执行查询，
+   * 返回的类型映射在连接对调用方可用前生效；失败时关闭连接。
+   * @since 0.3.2
+   */
+  typeMap?: PgTypeMap | ((connection: SingleQueryOperation) => PgTypeMap | Promise<PgTypeMap>);
 };
 /**
  * 在应用已打开的传输上建立 PostgreSQL 连接的选项。

@@ -2,10 +2,17 @@ import { arrayDecoder } from "./_decoder/array.ts";
 import { json, jsonb } from "./_decoder/json.ts";
 import { inet, macaddr } from "./_decoder/network.ts";
 import { int64, boolean, float32, float64, numeric, int32, uInt64, uInt32 } from "./_decoder/numeric.ts";
-import { date, interval, time, timestamp, timestamptz, timetz } from "./_decoder/datetime.ts";
+import { date, time, timestamp, timestamptz } from "./_decoder/datetime.ts";
 import { bitText, bytea, char, text, uuid } from "./_decoder/text.ts";
-import type { PgColumnDataDecoder, PgColumnDecoder, PgDataTypeDecoderGetter } from "@asla/pg";
-import { PgOID } from "@asla/pg";
+import type {
+  FieldInfo,
+  PgArrayDecodeContext,
+  PgColumnDataDecoder,
+  PgColumnDecoder,
+  PgDataTypeDecoderGetter,
+} from "@asla/pg";
+import { PgTypeId, PgTypeMap, getPgDataDecoder, NoDecoderError } from "@asla/pg";
+const DEFAULT_PG_TYPE_MAP = new PgTypeMap();
 
 const voidDecoder: PgColumnDataDecoder<undefined> = {
   decodeText: (value: string) => undefined,
@@ -13,136 +20,113 @@ const voidDecoder: PgColumnDataDecoder<undefined> = {
 };
 
 /**
- * 按 PostgreSQL 类型 OID 注册列解码器或工厂。可传入条目迭代器以复制已有映射。
+ * 按 PostgreSQL 逻辑类型标识 TypeId 注册列解码器或工厂。可传入条目迭代器以复制已有映射。
  * @public
  * @since 0.3.2
  */
 export class PgDataTypeDecoderMap implements PgDataTypeDecoderGetter {
-  #decoders: Map<number, PgColumnDecoder>;
+  #decoders: Map<PgTypeId, PgColumnDecoder>;
 
-  constructor(entries?: Iterable<readonly [number, PgColumnDecoder]>) {
+  constructor(entries?: Iterable<readonly [PgTypeId, PgColumnDecoder]>) {
     this.#decoders = new Map(entries);
   }
 
-  /** 已注册的 OID 数量。 */
+  /** 已注册的标量类型数量。 */
   get size(): number {
     return this.#decoders.size;
   }
 
   /** 查找解码器或工厂；未注册时返回 undefined。 */
-  get(key: number): PgColumnDecoder | undefined {
-    return this.#decoders.get(key);
+  get(key: PgTypeId, array?: PgArrayDecodeContext): PgColumnDecoder | undefined {
+    const context = array ?? DEFAULT_PG_TYPE_MAP.getArrayContext(key);
+    if (!context) return this.#decoders.get(key);
+    const element = this.#decoders.get(context.elementTypeId);
+    if (!element) return undefined;
+    return () => arrayDecoder(context, typeof element === "function" ? element() : element);
   }
 
-  /** 判断指定 OID 是否已注册。 */
-  has(key: number): boolean {
-    return this.#decoders.has(key);
+  /** 判断指定 TypeId 是否已注册。 */
+  has(key: PgTypeId): boolean {
+    return this.get(key) !== undefined;
   }
 
-  /** 注册或替换指定 OID 的解码器或工厂，并返回当前实例。 */
-  set(key: number, decoder: PgColumnDecoder): this {
+  /** 注册或替换指定标量 TypeId 的解码器或工厂，并返回当前实例。真实数组自动派生，不需要单独注册。 */
+  set(key: PgTypeId, decoder: PgColumnDecoder): this {
     this.#decoders.set(key, decoder);
     return this;
   }
 
-  /** 按注册顺序遍历 OID 和对应的解码器或工厂。 */
-  [Symbol.iterator](): IterableIterator<[number, PgColumnDecoder]> {
+  /** 按注册顺序遍历 TypeId 和对应的解码器或工厂。 */
+  [Symbol.iterator](): IterableIterator<[PgTypeId, PgColumnDecoder]> {
     return this.#decoders[Symbol.iterator]();
   }
 
-  /** 按内置数组类型 OID 查找已注册的元素解码器或工厂；找不到时返回 undefined。 */
-  getArrayElementType(key: number): PgColumnDecoder | undefined {
-    const elementOid = PG_OID_ARRAY_MAP.get(key);
-    return elementOid === undefined ? undefined : this.get(elementOid);
+  /** 按数组 TypeId 和类型映射查找元素解码器或工厂；未指定映射时使用内置类型。 */
+  getArrayElementType(key: PgTypeId, typeMap: PgTypeMap = DEFAULT_PG_TYPE_MAP): PgColumnDecoder | undefined {
+    const elementType = typeMap.getByTypeId(key)?.elementTypeId;
+    return elementType === undefined ? undefined : this.#decoders.get(elementType);
   }
 }
 
 /** @__NO_SIDE_EFFECTS__ */
 function createDataDecoderV1(): PgDataTypeDecoderMap {
   const map = new PgDataTypeDecoderMap();
-  map.set(PgOID.BOOL, boolean);
-  map.set(PgOID.BYTEA, bytea);
-  map.set(PgOID.CHAR, char);
-  map.set(PgOID.NAME, text);
-  map.set(PgOID.INT8, int64);
-  map.set(PgOID.INT2, int32);
-  map.set(PgOID.INT4, int32);
-  map.set(PgOID.TEXT, text);
-  map.set(PgOID.OID, uInt32);
-  map.set(PgOID.XID, uInt32);
-  map.set(PgOID.XID8, uInt64);
-  map.set(PgOID.FLOAT4, float32);
-  map.set(PgOID.FLOAT8, float64);
-  map.set(PgOID.DATE, date);
-  map.set(PgOID.TIME, time);
-  map.set(PgOID.TIMESTAMP, timestamp);
-  map.set(PgOID.TIMESTAMPTZ, timestamptz);
-  map.set(PgOID.TIMETZ, timetz);
-  map.set(PgOID.INTERVAL, interval);
-  map.set(PgOID.NUMERIC, numeric);
-  map.set(PgOID.BPCHAR, text);
-  map.set(PgOID.VARCHAR, text);
-  map.set(PgOID.XML, text);
-  map.set(PgOID.JSON, json);
-  map.set(PgOID.JSONB, jsonb);
-  map.set(PgOID.UUID, uuid);
-  map.set(PgOID.BIT, bitText);
-  map.set(PgOID.VARBIT, bitText);
-  map.set(PgOID.REGCLASS, {
+  map.set(PgTypeId.BOOL, boolean);
+  map.set(PgTypeId.BYTEA, bytea);
+  map.set(PgTypeId.CHAR, char);
+  map.set(PgTypeId.NAME, text);
+  map.set(PgTypeId.INT8, int64);
+  map.set(PgTypeId.INT2, int32);
+  map.set(PgTypeId.INT4, int32);
+  map.set(PgTypeId.TEXT, text);
+  map.set(PgTypeId.OID, uInt32);
+  map.set(PgTypeId.XID, uInt32);
+  map.set(PgTypeId.XID8, uInt64);
+  map.set(PgTypeId.FLOAT4, float32);
+  map.set(PgTypeId.FLOAT8, float64);
+  map.set(PgTypeId.DATE, date);
+  map.set(PgTypeId.TIME, time);
+  map.set(PgTypeId.TIMESTAMP, timestamp);
+  map.set(PgTypeId.TIMESTAMPTZ, timestamptz);
+  map.set(PgTypeId.NUMERIC, numeric);
+  map.set(PgTypeId.BPCHAR, text);
+  map.set(PgTypeId.VARCHAR, text);
+  map.set(PgTypeId.XML, text);
+  map.set(PgTypeId.JSON, json);
+  map.set(PgTypeId.JSONB, jsonb);
+  map.set(PgTypeId.UUID, uuid);
+  map.set(PgTypeId.BIT, bitText);
+  map.set(PgTypeId.VARBIT, bitText);
+  map.set(PgTypeId.REGCLASS, {
     ...uInt32,
     // The text representation may be a relation name instead of an OID.
     decodeText: (value) => (/^\d+$/.test(value) ? Number(value) : value),
   });
-  map.set(PgOID.INET, inet);
-  map.set(PgOID.MACADDR, macaddr);
-  map.set(PgOID.MACADDR8, macaddr);
-  map.set(PgOID.VOID, voidDecoder);
-  map.set(PgOID.UNKNOWN, text);
+  map.set(PgTypeId.INET, inet);
+  map.set(PgTypeId.MACADDR, macaddr);
+  map.set(PgTypeId.MACADDR8, macaddr);
+  map.set(PgTypeId.VOID, voidDecoder);
+  map.set(PgTypeId.UNKNOWN, text);
 
-  for (const [arrayOid, elementOid] of PG_OID_ARRAY_MAP) {
-    map.set(arrayOid, arrayDecoder(elementOid, map.get(elementOid)!));
-  }
   return map;
 }
 
-const PG_OID_ARRAY_MAP = new Map<number, number>([
-  [PgOID.ARRAY_BOOL, PgOID.BOOL],
-  [PgOID.ARRAY_BYTEA, PgOID.BYTEA],
-  [PgOID.ARRAY_CHAR, PgOID.CHAR],
-  [PgOID.ARRAY_NAME, PgOID.NAME],
-  [PgOID.ARRAY_INT8, PgOID.INT8],
-  [PgOID.ARRAY_INT2, PgOID.INT2],
-  [PgOID.ARRAY_INT4, PgOID.INT4],
-  [PgOID.ARRAY_TEXT, PgOID.TEXT],
-  [PgOID.ARRAY_OID, PgOID.OID],
-  [PgOID.ARRAY_XID, PgOID.XID],
-  [PgOID.ARRAY_XID8, PgOID.XID8],
-  [PgOID.ARRAY_FLOAT4, PgOID.FLOAT4],
-  [PgOID.ARRAY_FLOAT8, PgOID.FLOAT8],
-  [PgOID.ARRAY_DATE, PgOID.DATE],
-  [PgOID.ARRAY_TIME, PgOID.TIME],
-  [PgOID.ARRAY_TIMESTAMP, PgOID.TIMESTAMP],
-  [PgOID.ARRAY_TIMESTAMPTZ, PgOID.TIMESTAMPTZ],
-  [PgOID.ARRAY_TIMETZ, PgOID.TIMETZ],
-  [PgOID.ARRAY_INTERVAL, PgOID.INTERVAL],
-  [PgOID.ARRAY_NUMERIC, PgOID.NUMERIC],
-  [PgOID.ARRAY_BPCHAR, PgOID.BPCHAR],
-  [PgOID.ARRAY_VARCHAR, PgOID.VARCHAR],
-  [PgOID.ARRAY_XML, PgOID.XML],
-  [PgOID.ARRAY_JSON, PgOID.JSON],
-  [PgOID.ARRAY_JSONB, PgOID.JSONB],
-  [PgOID.ARRAY_UUID, PgOID.UUID],
-  [PgOID.ARRAY_BIT, PgOID.BIT],
-  [PgOID.ARRAY_VARBIT, PgOID.VARBIT],
-  [PgOID.ARRAY_REGCLASS, PgOID.REGCLASS],
-  [PgOID.ARRAY_INET, PgOID.INET],
-  [PgOID.ARRAY_MACADDR, PgOID.MACADDR],
-  [PgOID.ARRAY_MACADDR8, PgOID.MACADDR8],
-]);
+/** Resolve the scalar decoder from the statement's own map, then derive true arrays. */
+export function getSqlDataDecoder(
+  getter: PgDataTypeDecoderGetter,
+  field: FieldInfo,
+  array?: PgArrayDecodeContext,
+): PgColumnDataDecoder {
+  const context = array ?? (field.typeId === undefined ? undefined : DEFAULT_PG_TYPE_MAP.getArrayContext(field.typeId));
+  const typeId = context?.elementTypeId ?? field.typeId;
+  const decoder = typeId === undefined ? undefined : getPgDataDecoder(getter, typeId);
+  if (!decoder) throw new NoDecoderError(field.typeId, field.name, field.index, field.typeOID);
+  return context ? arrayDecoder(context, decoder) : decoder;
+}
 
 /**
  * 默认列解码器映射；函数条目需为每列调用一次，以隔离分段解码状态。
- * 内置数组类型返回普通或嵌套的 JavaScript 数组，元素沿用对应标量解码规则，不保留 PostgreSQL 下标起点。
+ * 真实数组类型自动使用元素 TypeId 的标量解码器，不需要单独注册。数组返回普通或嵌套的 JavaScript 数组，不保留 PostgreSQL 下标起点。
  * date、timestamp 和 timestamptz 的无穷值返回数字 Infinity 或 -Infinity，有限值返回对应的 Temporal 对象。
  * date、timestamp 和 timestamptz 的文本解码仅支持 PostgreSQL `DateStyle` 的 `ISO` 输出样式；二进制解码不受此设置影响。
  * @public

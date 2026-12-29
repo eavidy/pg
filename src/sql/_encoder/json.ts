@@ -1,4 +1,4 @@
-import { PgOID, JsDataEncodeDefined } from "@asla/pg";
+import { PgTypeId, JsDataEncodeDefined } from "@asla/pg";
 import { stringEncoder } from "./base.ts";
 
 function stringify(value: unknown): string {
@@ -8,7 +8,7 @@ function stringify(value: unknown): string {
 }
 
 export const jsonbEncoder: JsDataEncodeDefined = {
-  oid: PgOID.JSONB,
+  typeId: PgTypeId.JSONB,
   encodeToText(value) {
     return `${stringEncoder.encodeToText(stringify(value))}::jsonb`;
   },

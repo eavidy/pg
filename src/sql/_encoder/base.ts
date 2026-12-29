@@ -1,12 +1,12 @@
 import { calcCStringByteLength } from "@internal/string.ts";
-import { JsDataEncodeDefined, JsDataEncoderFactory, WritableBuffer, PgOID } from "@asla/pg";
+import { JsDataEncodeDefined, JsDataEncoderFactory, WritableBuffer, PgTypeId } from "@asla/pg";
 
 const textEncoder = new TextEncoder();
 function encodeText(text: string) {
   return "'" + text.replaceAll("'", "''") + "'";
 }
 export const stringEncoder: JsDataEncoderFactory<string> = {
-  oid: PgOID.TEXT,
+  typeId: PgTypeId.TEXT,
   encodeToText: encodeText,
   startEncode(value) {
     let byteLength = calcCStringByteLength(value);
@@ -24,7 +24,7 @@ export const stringEncoder: JsDataEncoderFactory<string> = {
   },
 };
 export const int32Encoder: JsDataEncodeDefined<number> = {
-  oid: PgOID.INT4,
+  typeId: PgTypeId.INT4,
   encodeToText: String,
   byteLength: 4,
   encodeInto(writer, value) {
@@ -32,7 +32,7 @@ export const int32Encoder: JsDataEncodeDefined<number> = {
   },
 };
 export const int64Encoder: JsDataEncodeDefined<bigint> = {
-  oid: PgOID.INT8,
+  typeId: PgTypeId.INT8,
   encodeToText: String,
   byteLength: 8,
   encodeInto(writer, value) {
@@ -40,7 +40,7 @@ export const int64Encoder: JsDataEncodeDefined<bigint> = {
   },
 };
 export const f64Encoder: JsDataEncodeDefined<number> = {
-  oid: PgOID.FLOAT8,
+  typeId: PgTypeId.FLOAT8,
   encodeToText: String,
   byteLength: 8,
   encodeInto(writer, value) {
@@ -48,7 +48,7 @@ export const f64Encoder: JsDataEncodeDefined<number> = {
   },
 };
 export const booleanEncoder: JsDataEncodeDefined<boolean> = {
-  oid: PgOID.BOOL,
+  typeId: PgTypeId.BOOL,
   encodeToText: (value) => (value ? "true" : "false"),
   byteLength: 1,
   encodeInto(writer, value) {
@@ -56,7 +56,7 @@ export const booleanEncoder: JsDataEncodeDefined<boolean> = {
   },
 };
 export const bytesEncoder: JsDataEncodeDefined<Uint8Array> = {
-  oid: PgOID.BYTEA,
+  typeId: PgTypeId.BYTEA,
   encodeToText: (value) => `\\x${value.toHex()}`,
   startEncode(value) {
     return {

@@ -55,7 +55,11 @@ export class QueryReadQueue {
     return false;
   }
   private initQueryMessageListener(parsers: MessageParsers, queryWrite: QueryWriteQueue) {
-    parsers.set(MSCode.DataRow, (reader, remaining) => this.getPortal().dataRow(reader, remaining));
+    parsers.set(
+      MSCode.DataRow,
+      (reader, remaining) => this.getPortal().dataRow(reader, remaining),
+      () => this.getPortal().dataRowComplete(),
+    );
 
     parsers.set(MSCode.NoData, () => {
       const current = this.getReceiver();

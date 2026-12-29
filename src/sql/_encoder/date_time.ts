@@ -1,11 +1,11 @@
 import type { JsDataEncodeDefined, WritableBuffer } from "@asla/pg";
-import { PgOID } from "@asla/pg";
+import { PgTypeId } from "@asla/pg";
 
 const POSTGRES_EPOCH_DATE = Temporal.PlainDate.from("2000-01-01");
 const POSTGRES_EPOCH_INSTANT = Temporal.Instant.from("2000-01-01T00:00:00Z");
 
 export const plainDateEncoder: JsDataEncodeDefined<Temporal.PlainDate> = {
-  oid: PgOID.DATE,
+  typeId: PgTypeId.DATE,
   encodeToText: (value) => value.toString(),
   byteLength: 4,
   encodeInto: (writer, value) => {
@@ -14,7 +14,7 @@ export const plainDateEncoder: JsDataEncodeDefined<Temporal.PlainDate> = {
   },
 };
 export const plainTimeEncoder: JsDataEncodeDefined<Temporal.PlainTime> = {
-  oid: PgOID.TIME,
+  typeId: PgTypeId.TIME,
   encodeToText: (value) => value.toString(),
   byteLength: 8,
   encodeInto: (writer, value) => {
@@ -22,19 +22,19 @@ export const plainTimeEncoder: JsDataEncodeDefined<Temporal.PlainTime> = {
   },
 };
 export const plainDateTimeEncoder: JsDataEncodeDefined<Temporal.PlainDateTime> = {
-  oid: PgOID.TIMESTAMP,
+  typeId: PgTypeId.TIMESTAMP,
   encodeToText: (value) => value.toString(),
   byteLength: 8,
   encodeInto: (writer, value) => encodeTimestampInto(writer, value.toZonedDateTime("UTC").toInstant()),
 };
 export const instantEncoder: JsDataEncodeDefined<Temporal.Instant> = {
-  oid: PgOID.TIMESTAMPTZ,
+  typeId: PgTypeId.TIMESTAMPTZ,
   encodeToText: (value) => value.toString(),
   byteLength: 8,
   encodeInto: encodeTimestampInto,
 };
 export const dateEncoder: JsDataEncodeDefined<Date> = {
-  oid: PgOID.TIMESTAMPTZ,
+  typeId: PgTypeId.TIMESTAMPTZ,
   encodeToText: (value) => value.toISOString(),
   byteLength: 8,
   encodeInto: (writer, value) => encodeTimestampInto(writer, Temporal.Instant.fromEpochMilliseconds(value.getTime())),

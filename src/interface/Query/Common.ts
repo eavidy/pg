@@ -1,3 +1,4 @@
+import type { PgTypeId } from "@/type_map.ts";
 import { PreparedStatement } from "@/class/PreparedStatement.ts";
 import { PgNoticeFields } from "@/interface/protocol.ts";
 
@@ -24,6 +25,11 @@ export type FieldInfo = {
   name: string;
   /** PostgreSQL 数据类型的 OID。 */
   typeOID: number;
+  /**
+   * 连接映射得到的逻辑类型标识；未映射的类型为 undefined。
+   * @since 0.3.2
+   */
+  typeId?: PgTypeId;
   /** PostgreSQL 类型在当前服务端中的长度；变长类型可能为 -1。 */
   typeSize: number;
   /** PostgreSQL 类型修饰值；没有修饰时通常为 -1。 */

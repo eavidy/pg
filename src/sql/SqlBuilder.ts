@@ -1,12 +1,6 @@
-import {
-  JSDataEncoderMap,
-  PgDataTypeDecoderGetter,
-  QueryableStatements,
-  RowDefined,
-  getPgDataDecoder,
-} from "@asla/pg";
+import { JSDataEncoderMap, PgDataTypeDecoderGetter, QueryableStatements, RowDefined } from "@asla/pg";
 import { createQueryableTemplateStatement, QueryableTemplateStatement } from "./QueryableTemplateStatement.ts";
-import { text } from "./_decoder/text.ts";
+import { getSqlDataDecoder } from "./pg_data_decoder.ts";
 
 /**
  * 创建单条参数化语句、原样 SQL 或简单查询语句批次的 SQL 构造器。
@@ -38,7 +32,7 @@ interface SqlGeneratorPrototype {
  * 使用给定的参数编码与结果列解码映射创建 SQL 构造器。
  * @throws {TypeError} 参数编码映射不是 Map 实例，或结果列解码器查找器未提供 get 方法。
  * @param encoderMap 按 JavaScript 值类型查找参数编码器的映射。
- * @param decoderMap 按 PostgreSQL 类型 OID 查找结果列解码器的映射。
+ * @param decoderMap 按 PostgreSQL TypeId 查找结果列解码器的映射。
  *
  * @example
  * ```ts
@@ -71,7 +65,7 @@ export function createSqlBuilder(encoderMap: JSDataEncoderMap, decoderMap: PgDat
   sqlBuilder.multiple = (value: string): QueryableStatements => {
     return {
       statements: value,
-      getDecoder: (field) => getPgDataDecoder(decoderMap, field.typeOID) ?? text(),
+      getDecoder: (field, array) => getSqlDataDecoder(decoderMap, field, array),
     };
   };
   return sqlBuilder;

@@ -8,6 +8,8 @@ import { SessionDestroyedError, UnexpectedEOFError } from "@internal/error.ts";
 import { BufferWriterQueue } from "@internal/BufferWriterQueue.ts";
 import { PgTransactionStatus } from "./const.ts";
 
+import { DEFAULT_PG_TYPE_MAP, type PgTypeMap } from "@/type_map.ts";
+
 const DEFAULT_MAX_MESSAGE_SIZE = 16 * 1024 * 1024;
 
 export class PgSession extends EventEmitter {
@@ -33,7 +35,7 @@ export class PgSession extends EventEmitter {
         } else this.destroy(cause);
       },
     );
-    this.queryWriter = new QueryWriteQueue(bufferWriterQueue, this.readQueue);
+    this.queryWriter = new QueryWriteQueue(bufferWriterQueue, this.readQueue, () => this.typeMap);
     const parser = new MessageParsers(config.maxMessageSize ?? DEFAULT_MAX_MESSAGE_SIZE);
     this.readQueue.init(parser, this.queryWriter);
 
@@ -59,6 +61,7 @@ export class PgSession extends EventEmitter {
       (err) => this.destroy(err),
     );
   }
+  typeMap: PgTypeMap = DEFAULT_PG_TYPE_MAP;
   readonly stream: DataStream;
   readonly processId: number | null;
   readonly secretKey: number | null;

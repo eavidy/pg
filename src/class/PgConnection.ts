@@ -1,3 +1,4 @@
+import { PgTypeMap } from "@/type_map.ts";
 import type { PgSession } from "@/protocol.ts";
 import { ConnectionSource, PgConnectOptions } from "@/interface/Connection.ts";
 import { connectPgSession } from "@/protocol/connect_session.ts";
@@ -34,6 +35,14 @@ export class PgConnection extends QueryOperation implements AsyncDisposable {
     if (this.#isLocked)
       throw new HandleUnavailableError("Connection is in use by a transaction, cursor, or simple query");
     return this.#session;
+  }
+  /**
+   * 当前数据库的逻辑类型映射。连接已释放后访问会抛出异常。
+   * @since 0.3.2
+   */
+  get typeMap(): PgTypeMap {
+    if (!this.#session) throw new HandleUnavailableError("Connection no longer owns a PostgreSQL session");
+    return this.#session.typeMap;
   }
   /** 服务端进程 ID；未收到进程信息时为 null。 */
   readonly processId: number | null;
@@ -80,7 +89,18 @@ export class PgConnection extends QueryOperation implements AsyncDisposable {
    */
   static async connect<T extends ConnectionSource>(source: T, options: PgConnectOptions<T>): Promise<PgConnection> {
     const session = await connectPgSession(source, options);
-    return new PgConnection(session);
+    const connection = new PgConnection(session);
+    if (options.typeMap) {
+      try {
+        const map = typeof options.typeMap === "function" ? await options.typeMap(connection) : options.typeMap;
+        if (!(map instanceof PgTypeMap)) throw new TypeError("typeMap must provide a PgTypeMap");
+        session.typeMap = map;
+      } catch (error) {
+        connection.destroy();
+        throw error;
+      }
+    }
+    return connection;
   }
   static {
     createPgConnection = (session) => {
@@ -126,6 +146,14 @@ export class PgPoolConnection extends QueryOperation implements Disposable {
     if (this.#isLocked)
       throw new HandleUnavailableError("Connection is in use by a transaction, cursor, or simple query");
     return this.#session;
+  }
+  /**
+   * 借用连接所属数据库的逻辑类型映射；归还后访问会抛出异常。
+   * @since 0.3.2
+   */
+  get typeMap(): PgTypeMap {
+    if (!this.#session) throw new HandleUnavailableError("Connection no longer owns a PostgreSQL session");
+    return this.#session.typeMap;
   }
   /** 服务端进程 ID；未收到进程信息时为 null。 */
   readonly processId: number | null;

@@ -9,3 +9,12 @@ export * from "./platform.ts";
 
 export * from "./class.ts";
 export * from "./codec.ts";
+
+export {
+  PgTypeId,
+  PgTypeMap,
+  createPgTypeId,
+  createPgArrayTypeId,
+  type PgTypeInfo,
+  type PgArrayDecodeContext,
+} from "./type_map.ts";

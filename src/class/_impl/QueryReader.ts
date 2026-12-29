@@ -4,7 +4,7 @@ import { PgSession, StatementPortal, isQueryableStatement, PortalSuccessResult }
 import { QueryOptions, SqlStatement } from "@/interface/Query.ts";
 import type { QueryableStatement } from "../Queryable.ts";
 import { HandleUnavailableError } from "@internal/error.ts";
-import { PgDatabaseError, PreviousQueryError } from "@/error.ts";
+import { NoDecoderError, NoTypeMappingError, PgDatabaseError, PreviousQueryError } from "@/error.ts";
 
 export type GetPgSession = () => MaybePromise<PgSession>;
 export default class QueryReader<T = unknown> implements IQueryReader<T> {
@@ -71,20 +71,21 @@ export default class QueryReader<T = unknown> implements IQueryReader<T> {
     return rows;
   }
   async row(): Promise<T> {
-    const first = await this.rows();
-    if (first.length === 0) throw new Error("Expected exactly one result row, but received 0");
-    if (first.length > 1) throw new Error(`Expected exactly one result row, but received ${first.length}`);
-    return first[0];
+    const { rows } = await this.#getFirstRows();
+    const count = this.#portal.receivedRows;
+    if (count !== 1) throw new Error(`Expected exactly one result row, but received ${count}`);
+    return rows[0];
   }
   async firstRow(): Promise<T | null> {
-    await this.#send(({ queryWriter }) => {
-      return new Promise<PortalSuccessResult | void>((resolve, reject) => {
-        queryWriter.parseBindExecute(this.#portal, 1);
-        queryWriter.closePortal(this.#portal);
-        this.#portal.setListener(resolve, reject, resolve);
-      }).catch(throwRewrittenError);
-    });
-    return this.#portal.rows[0] ?? null;
+    const { rows } = await this.#getFirstRows();
+    return rows[0] ?? null;
+  }
+
+  async #getFirstRows() {
+    if (!this.#getSession)
+      throw new HandleUnavailableError("QueryReader has already been consumed; create a new reader to execute again");
+    this.#portal.keepFirstRow();
+    return this.results();
   }
 
   async reduce<R>(callback: (accumulator: R, row: T) => R, initialValue: R): Promise<R> {
@@ -111,7 +112,12 @@ export default class QueryReader<T = unknown> implements IQueryReader<T> {
 }
 function throwRewrittenError(e: unknown): never {
   if (e instanceof Error) {
-    if (e instanceof PgDatabaseError || e instanceof PreviousQueryError) {
+    if (
+      e instanceof PgDatabaseError ||
+      e instanceof PreviousQueryError ||
+      e instanceof NoDecoderError ||
+      e instanceof NoTypeMappingError
+    ) {
       Error.captureStackTrace(e);
     } else e = new Error("Query failed while executing a single statement", { cause: e });
   } else {

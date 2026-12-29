@@ -4,7 +4,7 @@ import { MaybePromise, processMaybePromise } from "@internal/AsyncAble.ts";
 import { HandleUnavailableError, PgSessionRecoverableError } from "@internal/error.ts";
 import { StatementPortal } from "@/protocol.ts";
 import type { QueryableStatement } from "../Queryable.ts";
-import { PgDatabaseError } from "@/error.ts";
+import { NoDecoderError, NoTypeMappingError, PgDatabaseError } from "@/error.ts";
 import { ClosingState } from "@internal/ResultState.ts";
 
 export default class Cursor<T extends RowDefined> implements ICursor<T> {
@@ -17,8 +17,15 @@ export default class Cursor<T extends RowDefined> implements ICursor<T> {
     this.#portal = new StatementPortal(queryable, options);
     const prepare = (session: PgSession) => {
       this.#setState(session);
-      session.queryWriter.prepare(this.#portal);
-      if (!this.#portal.fields) session.queryWriter.describePortal(this.#portal);
+      try {
+        session.queryWriter.prepare(this.#portal);
+        if (!this.#portal.fields) session.queryWriter.describePortal(this.#portal);
+      } catch (error) {
+        if (error instanceof NoTypeMappingError) {
+          this.#setState(error);
+          this.onRelease(session);
+        } else this.#destroy(session, error);
+      }
     };
     if (session instanceof Promise) {
       session.then(prepare, (e) => this.#setState(e instanceof Error ? e : new Error(String(e))));
@@ -45,9 +52,18 @@ export default class Cursor<T extends RowDefined> implements ICursor<T> {
       if (this.#locked)
         throw new HandleUnavailableError("Cursor session is not available: a read or iteration is already in progress");
       this.#locked = true;
-      return this.#state;
+      try {
+        const session = await this.#state;
+        // An asynchronous pool checkout can fail validation during prepare.
+        if (this.#state instanceof Error) throw this.#state;
+        return session;
+      } catch (error) {
+        this.#locked = false;
+        throw error;
+      }
     }
     if (!this.#state) return;
+    if (this.#state instanceof NoTypeMappingError) throw this.#state;
     if (this.#state instanceof Error) throw new Error("Cursor read failed", { cause: this.#state });
     await this.#state;
   }
@@ -75,7 +91,7 @@ export default class Cursor<T extends RowDefined> implements ICursor<T> {
     const promise = new Promise<CursorReadResult<GetObjectRow<T>>>((resolve, reject) => {
       const error = this.#portal.error;
       if (error) return reject(error);
-
+      this.#portal.suspended = false;
       const { queryWriter } = session;
       queryWriter.execute(this.#portal, maxRows);
       queryWriter.flush();
@@ -100,12 +116,14 @@ export default class Cursor<T extends RowDefined> implements ICursor<T> {
     return promise.catch((error) => {
       if (error instanceof PgSessionRecoverableError) {
         this.#setState(error instanceof Error ? error : new Error(String(error)));
+        // PortalSuspended leaves the reader queued; close it before Sync.
+        if (this.#portal.suspended) session.queryWriter.closePortal(this.#portal);
         session.queryWriter.sync();
         this.onRelease(session);
       } else {
         this.#destroy(session, error);
       }
-      if (error instanceof PgDatabaseError) {
+      if (error instanceof PgDatabaseError || error instanceof NoDecoderError || error instanceof NoTypeMappingError) {
         Error.captureStackTrace(error);
         throw error;
       }

@@ -4,13 +4,13 @@ import {
   JsDataEncodeDefined,
   JSDataEncoderMap,
   FieldInfo,
+  PgArrayDecodeContext,
   RowDefined,
   PgColumnDataDecoder,
   PgDataTypeDecoderGetter,
-  getPgDataDecoder,
   getJsDataEncoder,
 } from "@asla/pg";
-import { text } from "./_decoder/text.ts";
+import { getSqlDataDecoder } from "./pg_data_decoder.ts";
 import { NoEncoderError } from "@internal/error.ts";
 
 export let createQueryableTemplateStatement: <T extends RowDefined>(
@@ -79,11 +79,11 @@ export class QueryableTemplateStatement<T extends RowDefined = RowDefined> imple
   }
   /**
    * 为指定结果列取得解码器，必要时调用工厂。
-   * 未注册的 OID 按字符串解码。
+   * 未注册的 TypeId 抛出 NoDecoderError。
    * @throws 解码器工厂抛错。
    */
-  getDecoder: (field: FieldInfo) => PgColumnDataDecoder = (field) => {
-    return getPgDataDecoder(this.#decoderMap, field.typeOID) ?? text();
+  getDecoder: (field: FieldInfo, array?: PgArrayDecodeContext) => PgColumnDataDecoder = (field, array) => {
+    return getSqlDataDecoder(this.#decoderMap, field, array);
   };
   /** 与 toSql() 相同：返回用于调试的 SQL 字面量。 */
   toString(): string {

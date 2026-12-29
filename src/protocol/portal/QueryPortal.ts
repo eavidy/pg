@@ -6,12 +6,14 @@ import { FieldInfo, QueryOptions, QueryResult } from "@/interface/Query.ts";
 import { decodeUTF16String } from "@internal/string.ts";
 import { DecodeRowDescriptionResult, RowDescriptionDecoder } from "./RowDescriptionDecoder.ts";
 import { DataRowDecoder } from "./DataRowDecoder.ts";
-import { NoDecoderError, PgSessionRecoverableError } from "@internal/error.ts";
+import { PgSessionRecoverableError } from "@internal/error.ts";
+import { NoDecoderError } from "@/error.ts";
+import { DEFAULT_PG_TYPE_MAP, type PgTypeMap, type PgArrayDecodeContext } from "@/type_map.ts";
 import { PgNoticeFields } from "@/interface/protocol.ts";
 
 export type QueryPortalOptions = Pick<QueryOptions, "onNotice"> & {
-  /** 如果不指定，则使用默认的列数据解码器。 */
-  decoder?: PgDataTypeDecoderGetter | ((field: FieldInfo) => PgColumnDataDecoder);
+  /** 如果不指定，则不解码结果行。 */
+  decoder?: PgDataTypeDecoderGetter | ((field: FieldInfo, array?: PgArrayDecodeContext) => PgColumnDataDecoder);
 };
 export type PortalSuccessResult = number | null;
 export type PortalResult = number | null | Error;
@@ -19,12 +21,16 @@ export type PortalResult = number | null | Error;
 export class QueryPortal<D = unknown> {
   private decoder: QueryPortalOptions["decoder"];
   readonly portalName?: string;
+  typeMap: PgTypeMap = DEFAULT_PG_TYPE_MAP;
+  suspended = false;
   parseCompleted: boolean = false;
   bindCompleted: boolean = false;
   fields?: DecodeRowDescriptionResult[];
   private dataRowDecoder?: DataRowDecoder<Record<string, unknown>>;
   private decodeError?: PgSessionRecoverableError;
   rows: D[] = [];
+  receivedRows = 0;
+  private retainFirstRow = false;
   notices: PgNoticeFields[] = [];
   /** 如果存在， 表示 Portal 是 commandComplete 或 errorResponse */
   result?: PortalResult;
@@ -56,7 +62,14 @@ export class QueryPortal<D = unknown> {
   }
   resetRows() {
     this.rows = [];
+    this.receivedRows = 0;
     this.notices = [];
+  }
+  keepFirstRow() {
+    this.retainFirstRow = true;
+  }
+  dataRowComplete() {
+    this.receivedRows++;
   }
   skipDecodeRow() {
     this.decoder = undefined;
@@ -73,11 +86,12 @@ export class QueryPortal<D = unknown> {
   reset() {
     // 只有简单查询才需要重置这些状态
     this.rows = [];
+    this.receivedRows = 0;
     this.notices = [];
     this.result = undefined;
     this.decodeError = undefined;
     this.fields = undefined;
-    this.dataRowDecoder?.reset();
+    this.dataRowDecoder = undefined;
     this.rowDescriptionDecoder.reset();
   }
 
@@ -86,21 +100,36 @@ export class QueryPortal<D = unknown> {
     const fields = this.rowDescriptionDecoder.next(reader);
     if (!fields) return;
     this.fields = fields;
+    for (const field of fields) field.typeId = this.typeMap.getTypeId(field.typeOID);
     const decoder = this.decoder;
     if (!decoder) return;
-    let decoders: PgColumnDataDecoder[];
-    if (typeof decoder === "function") decoders = fields.map((item) => decoder(item));
-    else
-      decoders = fields.map((item): PgColumnDataDecoder => {
-        const columnDecoder = getPgDataDecoder(decoder, item.typeOID);
-        if (!columnDecoder) throw new NoDecoderError(item.typeOID, item.name, item.index);
+    const map = this.typeMap;
+    try {
+      const decoders = fields.map((field): PgColumnDataDecoder => {
+        const array = field.typeId === undefined ? undefined : map.getArrayContext(field.typeId);
+        const columnDecoder =
+          typeof decoder === "function"
+            ? decoder(field, array)
+            : field.typeId === undefined
+              ? undefined
+              : getPgDataDecoder(decoder, field.typeId, array);
+        if (!columnDecoder) throw new NoDecoderError(field.typeId, field.name, field.index, field.typeOID);
         return columnDecoder;
       });
-    this.dataRowDecoder = new DataRowDecoder(decoders, fields);
+      this.dataRowDecoder = new DataRowDecoder(decoders, fields);
+    } catch (error) {
+      // Metadata is fully consumed. Drain this query instead of destroying a synchronized connection.
+      this.decodeError =
+        error instanceof PgSessionRecoverableError
+          ? error
+          : new PgSessionRecoverableError("Failed to initialize a PostgreSQL result decoder", { cause: error });
+      this.dataRowDecoder = undefined;
+    }
   }
 
   dataRow(reader: ReadableBuffer, remainingByteLength: number): void {
-    if (this.decodeError || !this.dataRowDecoder) return skipData(reader, remainingByteLength);
+    if (this.decodeError || !this.dataRowDecoder || (this.retainFirstRow && this.rows.length !== 0))
+      return skipData(reader, remainingByteLength);
     let row: unknown;
     const start = reader.readableStart;
     try {
@@ -136,6 +165,8 @@ export class QueryPortal<D = unknown> {
     this.#onError?.(error);
   }
   portalSuspended(): void {
+    this.suspended = true;
+    if (this.decodeError) return this.#onError?.(this.decodeError);
     this.onSuspended?.();
   }
 }

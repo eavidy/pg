@@ -32,8 +32,10 @@ const results = await conn.queryMultiple(batch).allResults();
 | 执行但不保留结果           | `execute()`                                                                |
 | 单条语句的完成信息         | `info()` 或 `rowCount()`                                                   |
 | 恰好一行                   | `row()`；零行或多行都会失败                                                |
-| 至多取第一行               | `firstRow()`；没有行时返回 `null`                                          |
+| 至多取第一行               | `firstRow()`；完整执行，只解码首行，没有行时返回 `null`                    |
 | 单条语句的全部行           | `rows()`；也可用 `results()` 同时读取字段和完成信息                        |
 | 批次的全部或最后一个结果集 | `all()` / `last()` 取行，`allResults()` / `lastResults()` 同时保留完成信息 |
+
+所有普通读取方式都完整执行 SQL，并等待服务器命令完成；`execute()` 不解码行，`firstRow()` 和 `row()` 只保留首行（后者仍要求恰好一行）。如果后续执行出错，读取器仍会拒绝。
 
 普通读取器的 `rows()` 和异步迭代会先缓冲全部行。数据量较大时使用[游标](./cursor.md)分批读取。数据库错误可从 `PgDatabaseError.info.code` 取得 SQLSTATE。

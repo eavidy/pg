@@ -1,3 +1,5 @@
+import type { PgTypeMap } from "@/type_map.ts";
+import { NoTypeMappingError } from "@/error.ts";
 import type { TransactionMode } from "@/interface/Query.ts";
 import type { PgTransactionStatus } from "./const.ts";
 import { PreparedStatement } from "@/class/PreparedStatement.ts";
@@ -24,9 +26,10 @@ export class QueryWriteQueue {
   constructor(
     private writer: BufferWriterQueue,
     private readonly readQueue: QueryReadQueue,
+    private readonly getTypeMap: () => PgTypeMap,
   ) {}
-  private parse(statement: PreparedStatement) {
-    this.writer.pushEncoder(new ParseMessageEncoder(statement));
+  private parse(statement: PreparedStatement, parameterOids: readonly number[]) {
+    this.writer.pushEncoder(new ParseMessageEncoder(statement, parameterOids));
   }
   private bind(statement: PreparedStatement, portalName?: string) {
     this.writer.pushEncoder(new BindMessageEncoder(statement, portalName));
@@ -55,6 +58,7 @@ export class QueryWriteQueue {
   }
 
   query(portal: MultipleStatementPortal, resolve?: OkCallBack<PgTransactionStatus>, reject?: ErrorCallBack): void {
+    portal.typeMap = this.getTypeMap();
     this.readQueue.push(portal);
     this.readQueue.enqueueSync(resolve, reject);
     this.writer.pushEncoder(new QueryMessageEncoder(portal.encoder, portal.statementsLength));
@@ -89,13 +93,22 @@ export class QueryWriteQueue {
     this.flush();
   }
   prepare(portal: StatementPortal) {
+    const map = this.getTypeMap();
+    // Resolve all logical parameter types before writing any message or enqueuing a receiver.
+    const parameterOids = portal.statement.argsEncoders.map((encoder, index) => {
+      if (portal.statement.args[index] === null && encoder.typeId === null) return 0;
+      const oid = encoder.typeId === null ? undefined : map.getOid(encoder.typeId);
+      if (oid === undefined) throw new NoTypeMappingError(encoder.typeId);
+      return oid;
+    });
+    portal.typeMap = map;
     this.readQueue.push(portal);
-    this.parse(portal.statement);
+    this.parse(portal.statement, parameterOids);
     this.bind(portal.statement, portal.portalName);
   }
 }
 function writeExtended(writer: BufferWriterQueue, statement: PreparedStatement) {
-  writer.pushEncoder(new ParseMessageEncoder(statement));
+  writer.pushEncoder(new ParseMessageEncoder(statement, []));
   writer.pushEncoder(new BindMessageEncoder(statement));
   writer.pushData(FRAME.DESCRIBE_PORTAL_ANONYMOUS);
   writer.pushEncoder(new ExecuteMessageEncoder(0));
