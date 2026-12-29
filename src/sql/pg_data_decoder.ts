@@ -4,7 +4,7 @@ import { inet, macaddr } from "./_decoder/network.ts";
 import { int64, boolean, float32, float64, numeric, int32, uInt64, uInt32 } from "./_decoder/numeric.ts";
 import { date, interval, time, timestamp, timestamptz, timetz } from "./_decoder/datetime.ts";
 import { bitText, bytea, char, text, uuid } from "./_decoder/text.ts";
-import type { PgColumnDataDecoder, PgColumnDecoder, PgDataTypeDecoderMap } from "@asla/pg";
+import type { PgColumnDataDecoder, PgColumnDecoder, PgDataTypeDecoderGetter } from "@asla/pg";
 import { PgOID } from "@asla/pg";
 
 const voidDecoder: PgColumnDataDecoder<undefined> = {
@@ -13,18 +13,53 @@ const voidDecoder: PgColumnDataDecoder<undefined> = {
 };
 
 /**
- * 默认列解码器映射；函数条目需为每列调用一次，以隔离分段解码状态。
- * 内置数组类型返回普通或嵌套的 JavaScript 数组，元素沿用对应标量解码规则，不保留 PostgreSQL 下标起点。
- * date、timestamp 和 timestamptz 的无穷值返回数字 Infinity 或 -Infinity，有限值返回对应的 Temporal 对象。
- * date、timestamp 和 timestamptz 的文本解码仅支持 PostgreSQL `DateStyle` 的 `ISO` 输出样式；二进制解码不受此设置影响。
+ * 按 PostgreSQL 类型 OID 注册列解码器或工厂。可传入条目迭代器以复制已有映射。
  * @public
- * @since 0.3.0
+ * @since 0.3.2
  */
-export const PG_DATA_DECODER_V1: PgDataTypeDecoderMap = createDataDecoderV1();
+export class PgDataTypeDecoderMap implements PgDataTypeDecoderGetter {
+  #decoders: Map<number, PgColumnDecoder>;
+
+  constructor(entries?: Iterable<readonly [number, PgColumnDecoder]>) {
+    this.#decoders = new Map(entries);
+  }
+
+  /** 已注册的 OID 数量。 */
+  get size(): number {
+    return this.#decoders.size;
+  }
+
+  /** 查找解码器或工厂；未注册时返回 undefined。 */
+  get(key: number): PgColumnDecoder | undefined {
+    return this.#decoders.get(key);
+  }
+
+  /** 判断指定 OID 是否已注册。 */
+  has(key: number): boolean {
+    return this.#decoders.has(key);
+  }
+
+  /** 注册或替换指定 OID 的解码器或工厂，并返回当前实例。 */
+  set(key: number, decoder: PgColumnDecoder): this {
+    this.#decoders.set(key, decoder);
+    return this;
+  }
+
+  /** 按注册顺序遍历 OID 和对应的解码器或工厂。 */
+  [Symbol.iterator](): IterableIterator<[number, PgColumnDecoder]> {
+    return this.#decoders[Symbol.iterator]();
+  }
+
+  /** 按内置数组类型 OID 查找已注册的元素解码器或工厂；找不到时返回 undefined。 */
+  getArrayElementType(key: number): PgColumnDecoder | undefined {
+    const elementOid = PG_OID_ARRAY_MAP.get(key);
+    return elementOid === undefined ? undefined : this.get(elementOid);
+  }
+}
 
 /** @__NO_SIDE_EFFECTS__ */
 function createDataDecoderV1(): PgDataTypeDecoderMap {
-  const map = new Map<number, PgColumnDecoder<unknown>>();
+  const map = new PgDataTypeDecoderMap();
   map.set(PgOID.BOOL, boolean);
   map.set(PgOID.BYTEA, bytea);
   map.set(PgOID.CHAR, char);
@@ -104,3 +139,13 @@ const PG_OID_ARRAY_MAP = new Map<number, number>([
   [PgOID.ARRAY_MACADDR, PgOID.MACADDR],
   [PgOID.ARRAY_MACADDR8, PgOID.MACADDR8],
 ]);
+
+/**
+ * 默认列解码器映射；函数条目需为每列调用一次，以隔离分段解码状态。
+ * 内置数组类型返回普通或嵌套的 JavaScript 数组，元素沿用对应标量解码规则，不保留 PostgreSQL 下标起点。
+ * date、timestamp 和 timestamptz 的无穷值返回数字 Infinity 或 -Infinity，有限值返回对应的 Temporal 对象。
+ * date、timestamp 和 timestamptz 的文本解码仅支持 PostgreSQL `DateStyle` 的 `ISO` 输出样式；二进制解码不受此设置影响。
+ * @public
+ * @since 0.3.0
+ */
+export const PG_DATA_DECODER_V1: PgDataTypeDecoderMap = createDataDecoderV1();

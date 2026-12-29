@@ -1,24 +1,23 @@
 import { ReceiverType } from "./QueryTask.ts";
 import { ReadableBuffer } from "@internal/ReadBuffer.ts";
-import { PgColumnDataDecoder, PgDataTypeDecoderMap } from "@/codec.ts";
+import { getPgDataDecoder, type PgColumnDataDecoder, type PgDataTypeDecoderGetter } from "@/codec.ts";
 import { skipData } from "../parsers/common.ts";
 import { FieldInfo, QueryOptions, QueryResult } from "@/interface/Query.ts";
 import { decodeUTF16String } from "@internal/string.ts";
 import { DecodeRowDescriptionResult, RowDescriptionDecoder } from "./RowDescriptionDecoder.ts";
 import { DataRowDecoder } from "./DataRowDecoder.ts";
 import { NoDecoderError, PgSessionRecoverableError } from "@internal/error.ts";
-import { getPgDataDecoder } from "@/codec.ts";
 import { PgNoticeFields } from "@/interface/protocol.ts";
 
 export type QueryPortalOptions = Pick<QueryOptions, "onNotice"> & {
   /** 如果不指定，则使用默认的列数据解码器。 */
-  decoder?: PgDataTypeDecoderMap | ((field: FieldInfo) => PgColumnDataDecoder);
+  decoder?: PgDataTypeDecoderGetter | ((field: FieldInfo) => PgColumnDataDecoder);
 };
 export type PortalSuccessResult = number | null;
 export type PortalResult = number | null | Error;
 
 export class QueryPortal<D = unknown> {
-  private decoder?: PgDataTypeDecoderMap | ((field: FieldInfo) => PgColumnDataDecoder);
+  private decoder: QueryPortalOptions["decoder"];
   readonly portalName?: string;
   parseCompleted: boolean = false;
   bindCompleted: boolean = false;

@@ -49,10 +49,18 @@ export class MultipleStatementPortal extends QueryPortal {
 }
 
 export function isQueryableStatement(item: object): item is QueryableStatement {
-  return (
+  if (
     ("preparedStatement" satisfies keyof QueryableStatement) in item &&
     item.preparedStatement instanceof PreparedStatement &&
-    ("getDecoder" satisfies keyof QueryableStatement) in item &&
-    (typeof item.getDecoder === "function" || item.getDecoder instanceof Map)
-  );
+    ("getDecoder" satisfies keyof QueryableStatement) in item
+  ) {
+    return (
+      typeof item.getDecoder === "function" ||
+      (typeof item.getDecoder === "object" &&
+        item.getDecoder !== null &&
+        "get" in item.getDecoder &&
+        typeof item.getDecoder.get === "function")
+    );
+  }
+  return false;
 }

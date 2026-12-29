@@ -1,4 +1,10 @@
-import { JSDataEncoderMap, PgColumnDecoder, QueryableStatements, RowDefined, getPgDataDecoder } from "@asla/pg";
+import {
+  JSDataEncoderMap,
+  PgDataTypeDecoderGetter,
+  QueryableStatements,
+  RowDefined,
+  getPgDataDecoder,
+} from "@asla/pg";
 import { createQueryableTemplateStatement, QueryableTemplateStatement } from "./QueryableTemplateStatement.ts";
 import { text } from "./_decoder/text.ts";
 
@@ -30,7 +36,7 @@ interface SqlGeneratorPrototype {
 
 /**
  * 使用给定的参数编码与结果列解码映射创建 SQL 构造器。
- * @throws {TypeError} 任一映射不是 Map 实例。
+ * @throws {TypeError} 参数编码映射不是 Map 实例，或结果列解码器查找器未提供 get 方法。
  * @param encoderMap 按 JavaScript 值类型查找参数编码器的映射。
  * @param decoderMap 按 PostgreSQL 类型 OID 查找结果列解码器的映射。
  *
@@ -47,15 +53,12 @@ interface SqlGeneratorPrototype {
  * @public
  * @since 0.3.0
  */
-export function createSqlBuilder(
-  encoderMap: JSDataEncoderMap,
-  decoderMap: ReadonlyMap<number, PgColumnDecoder<unknown>>,
-): SqlGenerator {
+export function createSqlBuilder(encoderMap: JSDataEncoderMap, decoderMap: PgDataTypeDecoderGetter): SqlGenerator {
   if (!(encoderMap instanceof Map)) {
     throw new TypeError("createSqlBuilder requires an encoder Map as its first argument");
   }
-  if (!(decoderMap instanceof Map)) {
-    throw new TypeError("createSqlBuilder requires a decoder Map as its second argument");
+  if (typeof decoderMap?.get !== "function") {
+    throw new TypeError("createSqlBuilder requires a decoder getter as its second argument");
   }
   function sqlBuilder<T extends RowDefined = RowDefined>(
     chunks: TemplateStringsArray,
