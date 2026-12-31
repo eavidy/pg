@@ -23,7 +23,7 @@ export interface QueryInfoReader {
  * 延迟执行的扩展查询结果读取器。
  *
  * 一个读取器只对应一次查询执行。调用任何终结操作（包括 `execute()`、结果读取方法或异步迭代）后，不能再次使用该读取器。
- * 不支持并发消费同一个读取器。除 firstRow() 外，需要结果行的方法会先缓冲全部结果行。
+ * 不支持并发消费同一个读取器。普通查询始终完整执行；firstRow() 和 row() 只保留第一行，其他结果读取方法先缓冲全部结果行。
  *
  * @example
  * ```ts
@@ -47,11 +47,11 @@ export interface QueryReader<T = unknown> extends QueryInfoReader {
   /**
    * 读取第一行结果。
    *
-   * @returns 读取第一行并关闭查询结果后兑现；没有行时返回 null。
+   * @returns 完整执行查询后返回第一行，其余行不解码；没有行时返回 null。
    */
   firstRow(): Promise<T | null>;
   /**
-   * 查询完成后返回唯一结果行。
+   * 完整执行查询后返回唯一结果行。
    * @throws 结果不是恰好一行时以错误拒绝。
    */
   row(): Promise<T>;

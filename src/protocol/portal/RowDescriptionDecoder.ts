@@ -1,16 +1,14 @@
+import type { PgTypeId } from "@/type_map.ts";
 import { createCStringDecoder, getFormat, type MessageParser } from "../decode.ts";
 import type { ReadableBuffer } from "@internal/ReadBuffer.ts";
 import type { PgFormat } from "../const.ts";
+import { FieldInfo } from "@/interface/Query.ts";
 
-export type DecodeRowDescriptionResult = {
-  name: string;
+export type DecodeRowDescriptionResult = FieldInfo & {
   tableOID: number;
   columnAttribute: number;
-  typeOID: number;
-  typeSize: number;
-  typeModifier: number;
+  typeId?: PgTypeId;
   format: PgFormat;
-  index: number;
 };
 
 export class RowDescriptionDecoder implements MessageParser<DecodeRowDescriptionResult[]> {

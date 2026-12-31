@@ -1,24 +1,19 @@
-import {
-  JSDataEncoderMap,
-  PgDataTypeDecoderGetter,
-  QueryableStatements,
-  RowDefined,
-  getPgDataDecoder,
-} from "@asla/pg";
+import { JSDataEncoderMap, PgDataTypeDecoderGetter, QueryableStatements, RowDefined } from "@asla/pg";
 import { createQueryableTemplateStatement, QueryableTemplateStatement } from "./QueryableTemplateStatement.ts";
-import { text } from "./_decoder/text.ts";
+import { getSqlDataDecoder } from "./pg_data_decoder.ts";
 
 /**
  * 创建单条参数化语句、原样 SQL 或简单查询语句批次的 SQL 构造器。
  * @public
  * @since 0.3.0
  */
-export interface SqlGenerator extends SqlGeneratorPrototype {
+export interface SqlGenerator {
   /**
    * 把模板插值绑定为参数，生成带结果列解码器的语句。
    * @throws SQL 含 NUL 字节、参数类型未注册编码器，或参数编码器抛出异常。
    */
   <T extends RowDefined = RowDefined>(chunks: TemplateStringsArray, ...args: unknown[]): QueryableTemplateStatement<T>;
+
   /** 把可信 SQL 片段原样嵌入模板，不进行转义或参数绑定。 */
   raw(value: string): object;
   /**
@@ -30,15 +25,11 @@ export interface SqlGenerator extends SqlGeneratorPrototype {
   multiple(value: string): QueryableStatements;
 }
 
-interface SqlGeneratorPrototype {
-  raw(value: string): object;
-}
-
 /**
  * 使用给定的参数编码与结果列解码映射创建 SQL 构造器。
  * @throws {TypeError} 参数编码映射不是 Map 实例，或结果列解码器查找器未提供 get 方法。
  * @param encoderMap 按 JavaScript 值类型查找参数编码器的映射。
- * @param decoderMap 按 PostgreSQL 类型 OID 查找结果列解码器的映射。
+ * @param decoderMap 按 PostgreSQL TypeId 查找结果列解码器的映射。
  *
  * @example
  * ```ts
@@ -66,19 +57,19 @@ export function createSqlBuilder(encoderMap: JSDataEncoderMap, decoderMap: PgDat
   ): QueryableTemplateStatement<T> {
     return createQueryableTemplateStatement<T>(chunks, args, encoderMap, decoderMap);
   }
-  sqlBuilder.raw = sqlGeneratorPrototype.raw;
-  sqlBuilder.create = (value: string) => createQueryableTemplateStatement([value], [], encoderMap, decoderMap);
-  sqlBuilder.multiple = (value: string): QueryableStatements => {
+  sqlBuilder.raw = function raw(value: string): object {
+    return new String(value);
+  };
+  sqlBuilder.create = function create<T extends RowDefined = RowDefined>(value: string): QueryableTemplateStatement<T> {
+    return createQueryableTemplateStatement([value], [], encoderMap, decoderMap);
+  };
+  sqlBuilder.multiple = function multiple(value: string): QueryableStatements {
     return {
       statements: value,
-      getDecoder: (field) => getPgDataDecoder(decoderMap, field.typeOID) ?? text(),
+      getDecoder: (field, array) => getSqlDataDecoder(decoderMap, field, array),
     };
   };
   return sqlBuilder;
 }
-const sqlGeneratorPrototype: SqlGeneratorPrototype = {
-  raw(value: string): object {
-    return new String(value);
-  },
-};
+
 export { QueryableTemplateStatement };
