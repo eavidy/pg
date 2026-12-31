@@ -13,7 +13,7 @@ export default defineConfig({
   lang: "zh",
   base: `${pagesBase}/`,
   siteOrigin: process.env.PAGES_ORIGIN,
-  route: { cleanUrls: false, exclude: ["pg-protocol/**", "设计原则.md"] },
+  route: { cleanUrls: false, exclude: ["agents/**", "pg-protocol/**", "设计原则.md", "待优化清单.md"] },
   themeConfig: {
     socialLinks: [{ icon: "github", mode: "link", content: "https://github.com/eavidy/pg" }],
   },

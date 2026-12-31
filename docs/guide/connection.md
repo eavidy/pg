@@ -8,6 +8,8 @@ TCP 连接默认不协商加密。需要 TLS 时，设置 `encryption: [{ mode: 
 
 已有 Node.js 双工流或 Deno TCP 连接时，可用 `PgConnection.connect(source, options)`。若要求 TLS，由 `upgradeTLS` 回调负责升级传输和验证证书。
 
+连接可通过 `typeMap` 指定已初始化的 `PgTypeMap` 或异步初始化函数，用以解析动态 PostgreSQL 类型。默认使用内置类型映射；自定义类型的查询和注册方式见[编解码器](./sql/codecs.md)。映射初始化失败会关闭连接。
+
 ## 连接池
 
 池按需调用 `create` 获取新建且已认证的连接。直接使用池执行查询时，不需要手动归还连接；独占借用时用 `using` 或 `release()` 归还。

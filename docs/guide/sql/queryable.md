@@ -1,9 +1,15 @@
 # 自定义 Queryable 语句
 
-当 SQL 来自自有查询构造器时，可以直接组装 `QueryableStatement`。它由一条 `PreparedStatement` 和列解码函数组成。列解码函数可以根据列名、索引或 OID 选择解码器；传给扩展查询时请用函数形式。
+当 SQL 来自自有查询构造器时，可以直接组装 `QueryableStatement`。它由一条 `PreparedStatement` 和列解码函数组成。列解码函数可以根据列名、索引或 TypeId 选择解码器；传给扩展查询时请用函数形式。
 
 ```ts
-import { getJsDataEncoder, getPgDataDecoder, PreparedStatement, type QueryableStatement } from "@asla/pg";
+import {
+  getJsDataEncoder,
+  getPgDataDecoder,
+  NoDecoderError,
+  PreparedStatement,
+  type QueryableStatement,
+} from "@asla/pg";
 import { JS_DATA_ENCODER_V1, PG_DATA_DECODER_V1 } from "@asla/pg/sql";
 
 const id = 42;
@@ -15,9 +21,9 @@ const statement: QueryableStatement<[["id", number]]> = {
     args: [id],
     argsEncoders: [encoder],
   }),
-  getDecoder(field) {
-    const decoder = getPgDataDecoder(PG_DATA_DECODER_V1, field.typeOID);
-    if (!decoder) throw new Error(`未注册类型 ${field.typeOID} 的解码器`);
+  getDecoder(field, array) {
+    const decoder = field.typeId === undefined ? undefined : getPgDataDecoder(PG_DATA_DECODER_V1, field.typeId, array);
+    if (!decoder) throw new NoDecoderError(field.typeId, field.name, field.index, field.typeOID);
     return decoder;
   },
 };

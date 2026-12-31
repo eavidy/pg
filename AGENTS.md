@@ -26,7 +26,9 @@
 
 ## 设计与编码约定
 
+- 设计意图和原则见[设计原则与理念](./design-principles.md)；其中部分原则尚待实现。
 - 保留显式 `.ts` 导入后缀。
+- SQL 子包依赖核心包时，必须从公共入口 `@asla/pg` 导入（包括类型），不得通过相对路径或源码别名直接导入核心包文件。SQL 子包内部模块仍使用相对路径。
 - 内部函数、类、方法或类的私有方法，无需添加对参数的类型、返回校验。
 - 从任一公共入口导出的声明都按 [JSDoc 约定](./.github/instructions/jsdoc.instructions.md) 维护 `@public`、版本及资源语义；待移除 API 还需注明 `@deprecated` 和迁移方式。
 - 除非任务明确要求破坏性变更，否则保持公共签名稳定。
@@ -46,3 +48,17 @@
 - 修改文档参考 Rspress: https://rspress.rs/llms.txt
 - 涉及 PostgreSQL 前后端协议时，先查阅[协议文档总览](./docs/pg-protocol/README.md)，再按索引阅读相关流程、
   约束与官方消息格式。
+
+## Agent skills
+
+### Issue tracker
+
+工单和需求规格使用 GitHub Issues，读写前参见[工单约定](./docs/agents/issue-tracker.md)。
+
+### Triage labels
+
+分流时使用五个默认标签，角色映射见[分流标签](./docs/agents/triage-labels.md)。
+
+### Domain docs
+
+本仓库采用单一领域上下文，探索代码前参见[领域文档](./docs/agents/domain.md)。
