@@ -4,7 +4,7 @@
  * @public
  * @since 0.3.0
  */
-export enum PgOid {
+export enum PgOID {
   VOID = 2278,
   BOOL = 16,
   BYTEA = 17,
@@ -16,7 +16,7 @@ export enum PgOid {
   TEXT = 25,
   OID = 26,
   XID = 28,
-  XID8 = 506,
+  XID8 = 5069,
   FLOAT4 = 700,
   FLOAT8 = 701,
   DATE = 1082,
@@ -40,26 +40,48 @@ export enum PgOid {
   RECORD = 2249,
   UNKNOWN = 705,
 
-  BOOL_ARRAY = 1000,
-  INT8_ARRAY = 1016,
-  INT2_ARRAY = 1005,
-  INT4_ARRAY = 1007,
-  FLOAT4_ARRAY = 1021,
-  FLOAT8_ARRAY = 1022,
-  TEXT_ARRAY = 1009,
-  VARCHAR_ARRAY = 1015,
-  DATE_ARRAY = 1182,
-  TIMESTAMP_ARRAY = 1115,
-  TIMESTAMPTZ_ARRAY = 1185,
-  INTERVAL_ARRAY = 1187,
-  TIME_ARRAY = 1183,
-  TIMETZ_ARRAY = 1270,
-  NUMERIC_ARRAY = 1231,
-  JSON_ARRAY = 199,
-  JSONB_ARRAY = 3807,
-  UUID_ARRAY = 2951,
+  ARRAY_BOOL = 1000,
+  /** @since 0.3.2 */
+  ARRAY_BYTEA = 1001,
+  /** @since 0.3.2 */
+  ARRAY_CHAR = 1002,
+  /** @since 0.3.2 */
+  ARRAY_NAME = 1003,
+  /** @since 0.3.2 */
+  ARRAY_OID = 1028,
+  /** @since 0.3.2 */
+  ARRAY_XID = 1011,
+  /** @since 0.3.2 */
+  ARRAY_XID8 = 271,
+  ARRAY_INT8 = 1016,
+  ARRAY_INT2 = 1005,
+  ARRAY_INT4 = 1007,
+  ARRAY_FLOAT4 = 1021,
+  ARRAY_FLOAT8 = 1022,
+  ARRAY_TEXT = 1009,
+  /** @since 0.3.2 */
+  ARRAY_BPCHAR = 1014,
+  ARRAY_VARCHAR = 1015,
+  /** @since 0.3.2 */
+  ARRAY_XML = 143,
+  ARRAY_DATE = 1182,
+  ARRAY_TIMESTAMP = 1115,
+  ARRAY_TIMESTAMPTZ = 1185,
+  ARRAY_INTERVAL = 1187,
+  ARRAY_TIME = 1183,
+  ARRAY_TIMETZ = 1270,
+  ARRAY_NUMERIC = 1231,
+  ARRAY_JSON = 199,
+  ARRAY_JSONB = 3807,
+  ARRAY_UUID = 2951,
   INTERVAL = 1186,
-  INET_ARRAY = 1041,
-  BIT_ARRAY = 1561,
-  VARBIT_ARRAY = 1563,
+  ARRAY_INET = 1041,
+  /** @since 0.3.2 */
+  ARRAY_MACADDR = 1040,
+  /** @since 0.3.2 */
+  ARRAY_MACADDR8 = 775,
+  /** @since 0.3.2 */
+  ARRAY_REGCLASS = 2210,
+  ARRAY_BIT = 1561,
+  ARRAY_VARBIT = 1563,
 }

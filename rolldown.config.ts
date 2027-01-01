@@ -10,6 +10,7 @@ const dir = await fs
 export default defineConfig({
   tsconfig: "./tsconfig.node.json",
   platform: "node",
+  external: ["@asla/pg"],
   input: dir,
   plugins: [dts()],
   checks: {

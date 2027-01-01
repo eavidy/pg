@@ -6,7 +6,7 @@ import {
   FieldInfo,
   RowDefined,
   PgColumnDataDecoder,
-  PgColumnDecoder,
+  PgDataTypeDecoderGetter,
   getPgDataDecoder,
   getJsDataEncoder,
 } from "@asla/pg";
@@ -17,7 +17,7 @@ export let createQueryableTemplateStatement: <T extends RowDefined>(
   chunks: readonly string[],
   args: unknown[],
   encoderMap: JSDataEncoderMap,
-  decoder: ReadonlyMap<number, PgColumnDecoder<unknown>>,
+  decoder: PgDataTypeDecoderGetter,
 ) => QueryableTemplateStatement<T>;
 
 /**
@@ -30,7 +30,7 @@ export class QueryableTemplateStatement<T extends RowDefined = RowDefined> imple
     chunks: ReadonlyArray<string>,
     args: unknown[],
     encoderMap: JSDataEncoderMap,
-    decoderMap: ReadonlyMap<number, PgColumnDecoder<unknown>>,
+    decoderMap: PgDataTypeDecoderGetter,
   ) {
     return new QueryableTemplateStatement<T>(chunks, args, encoderMap, decoderMap);
   }
@@ -41,7 +41,7 @@ export class QueryableTemplateStatement<T extends RowDefined = RowDefined> imple
     chunks: ReadonlyArray<string>,
     args: unknown[],
     encoderMap: JSDataEncoderMap,
-    decoderMap: ReadonlyMap<number, PgColumnDecoder<unknown>>,
+    decoderMap: PgDataTypeDecoderGetter,
   ) {
     const init = initTemplateStringsArray(chunks, args);
     this.preparedStatement = new PreparedStatement(init.chunks, {
@@ -55,7 +55,7 @@ export class QueryableTemplateStatement<T extends RowDefined = RowDefined> imple
   readonly preparedStatement: PreparedStatement;
   /** 仅用于类型推导，无需调用。 */
   __infer?(value: T): void;
-  #decoderMap: ReadonlyMap<number, PgColumnDecoder<unknown>>;
+  #decoderMap: PgDataTypeDecoderGetter;
   #chunks: ReadonlyArray<string>;
   #sql?: string;
   /** 返回包含参数占位符的 SQL 文本。 */

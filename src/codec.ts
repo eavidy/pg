@@ -103,21 +103,24 @@ export interface StreamReader {
   get readableLength(): number;
 }
 /**
- * 按 PostgreSQL 类型 OID 注册列解码器或工厂。
+ * 按 PostgreSQL 类型 OID 查找列解码器或工厂。
  * @public
- * @since 0.3.0
+ * @since 0.3.2
  */
-export type PgDataTypeDecoderMap = ReadonlyMap<number, PgColumnDecoder<unknown>>;
+export interface PgDataTypeDecoderGetter {
+  /** 未注册该 OID 时返回 undefined。 */
+  get(oid: number): PgColumnDecoder<unknown> | undefined;
+}
 
 /**
  * 按 OID 获取列解码器并按需调用工厂；未注册时返回 undefined。工厂异常会向上传播。
  * @public
  * @since 0.3.0
  */
-export function getPgDataDecoder<T>(map: PgDataTypeDecoderMap, oid: number): PgColumnDataDecoder<T> | undefined {
-  const encoder: PgColumnDecoder<any> | undefined = map.get(oid);
-  if (!encoder) return undefined;
-  return typeof encoder === "function" ? encoder() : encoder;
+export function getPgDataDecoder<T>(getter: PgDataTypeDecoderGetter, oid: number): PgColumnDataDecoder<T> | undefined {
+  const decoder: PgColumnDecoder<any> | undefined = getter.get(oid);
+  if (!decoder) return undefined;
+  return typeof decoder === "function" ? decoder() : decoder;
 }
 
 const DATA_TYPE_KEY = Symbol("Data type key");

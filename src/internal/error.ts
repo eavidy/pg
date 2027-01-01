@@ -23,13 +23,6 @@ export class SessionDestroyedError extends Error {
   }
 }
 
-export class NoDecoderError extends Error {
-  constructor(OID: number, columnName: string, index: number) {
-    super(
-      `No PostgreSQL decoder registered for column ${JSON.stringify(columnName)} (index ${index}, type OID ${OID})`,
-    );
-  }
-}
 export class NoEncoderError extends Error {
   constructor(dataType: string) {
     super(`No PostgreSQL parameter encoder registered for JavaScript type ${dataType}`);
